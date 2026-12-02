@@ -1,0 +1,28 @@
+{
+  "format": "MNU9",
+  "record_count": 578,
+  "bytes": 33097716,
+  "sha256": "a5816de8e02ab154b6513ee61325b5ce48a0b61a38d332d27f588fc6869d69c7",
+  "donor_sha256": "d560bde9921bccb065018e24182782c001956851fbb4264392e570671b61b2d0",
+  "dng_filter": {
+    "label": "DNG滤镜",
+    "default": false,
+    "overview_rows": {
+      "8": 5,
+      "9": 6
+    },
+    "overview_on_patches": [
+      509,
+      510
+    ],
+    "picker_frames": [
+      13,
+      14
+    ],
+    "picker_patches": [
+      507,
+      508,
+      511
+    ]
+  }
+}

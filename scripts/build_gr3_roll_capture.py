@@ -78,6 +78,8 @@ def build_observers(rom, base, imports, live=False, debug=False):
     """Require the exact original RTOS and an already-linked device channel."""
     if hashlib.sha256(rom).hexdigest() != SHA:
         raise ValueError("roll capture requires the exact GR III 2.10 RTOS")
+    dng_flags=("-DM10V_DNG_CAPTURE=1",) if "m10v_dng_capture_canonical" in imports else ()
+    adjust_flags=("-DM10V_FILM_ADJUST=1",) if 'm10v_isp_frame_adjust_parameters' in imports else ()
     if type(debug)is not bool:raise ValueError("debug requires boolean opt-in")
     diagnostic_api=tuple("m10v_roll_camera_"+n for n in ("jpeg_wait","jpeg_return","review")) if debug else ()
     camera_api=(*CAMERA_API,*diagnostic_api)
@@ -103,7 +105,7 @@ def build_observers(rom, base, imports, live=False, debug=False):
             combined, exports = _compile(source, "m10v_roll_camera_", base,
                 (*camera_api, *LIVE_API, *SAVE_API),
                 {**imports, "__aeabi_uidiv": 0x5313d850},
-                flags=("-DM10V_LIVE_NATIVE_DEVICE=1", "-DM10V_ROLL_LIVE_AMALGAMATION=1", f"-DM10V_DEBUG_MODE={int(debug)}", "-Oz"))
+                flags=("-DM10V_LIVE_NATIVE_DEVICE=1", "-DM10V_ROLL_LIVE_AMALGAMATION=1", f"-DM10V_DEBUG_MODE={int(debug)}", "-Oz",*adjust_flags,*dng_flags))
         save_symbols = {name: exports[name] for name in SAVE_API}
         live_symbols = {name: exports[name] for name in LIVE_API}
         camera_symbols = {name: exports[name] for name in camera_api}
@@ -113,7 +115,7 @@ def build_observers(rom, base, imports, live=False, debug=False):
         camera, camera_symbols = _compile(
             "m10v_roll_camera_capture.c", "m10v_roll_camera_", base + len(save),
             camera_api, {**imports, **save_symbols, "__aeabi_uidiv": 0x5313d850},
-            flags=(f"-DM10V_DEBUG_MODE={int(debug)}",))
+            flags=(f"-DM10V_DEBUG_MODE={int(debug)}",*adjust_flags,*dng_flags))
         live_symbols = {}
         code = bytearray(save + camera)
     diagnostic_sites=(

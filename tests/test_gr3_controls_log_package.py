@@ -1,4 +1,5 @@
 import importlib.util
+import json
 from pathlib import Path
 import subprocess
 import sys
@@ -15,6 +16,21 @@ try:
 finally:sys.path.pop(0)
 
 class ControlsPackageTests(unittest.TestCase):
+    def test_review_patch_includes_new_compiled_files_without_historical_untracked_changes(self):
+        name='native/gr3/m10v_film_adjustments.h'
+        with patch.object(packager.subprocess,'check_output',side_effect=[b'tracked\n',(name+'\0docs/old-private-notes.md\0').encode()]),\
+             patch.object(packager.subprocess,'run',return_value=subprocess.CompletedProcess([],1,b'diff --git new-source\n')) as command:
+            self.assertEqual(packager.reviewable_source_patch({'sources':{name:'hash'}}),b'tracked\ndiff --git new-source\n')
+            self.assertEqual(command.call_args.args[0][-1],name)
+            self.assertEqual(command.call_count,1)
+    def test_stale_native_or_crop_candidate_cannot_be_labelled_as_current_r21(self):
+        sources={'runtime_source_sha256':'native-new','integration_source_sha256':'crop-new'}
+        with patch.object(packager.subprocess,'check_output',return_value=json.dumps(sources).encode()):
+            self.assertEqual(packager.require_current_sources(sources),sources)
+            for key in sources:
+                with self.subTest(key=key),self.assertRaisesRegex(ValueError,'candidate is stale'):
+                    packager.require_current_sources({**sources,key:'old'})
+
     def test_rejects_formal_firmware_and_any_live_producer_before_service_build(self):
         base={'roll_capture':True,'menu_hub':True,'debug_mode':True,'debug_scope':'controls','debug_log':{'build_id':17,'adj_exit_trace':True},
               'companion':{'debug_mode':True,'extensions':{'features':{'live':False}}},'symbols':{}}

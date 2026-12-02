@@ -43,15 +43,16 @@ function parts(source,candidate){
  const r=sections.RTOS;return {decoded,sections,rtos:decoded.subarray(r.offset,r.offset+r.size)};
 }
 const variant=e=>[e.aspect?'aspect':null,e.level?'level':null].filter(Boolean).join('-');
-export async function buildCameraComponents(source,requested,{signal,halfFrame=true}={}){
+export async function buildCameraComponents(source,requested,{signal,halfFrame=true,compactCrop=false}={}){
  const e=normalizeExtensions(requested),key=variant(e);if(!key)return null;
  need(inspectOfficial(source).model==='GR III','组合扩展当前仅支持 GR III');
- const {candidate,receipt}=await runGr3Runtime(source,createStorePlan({variant:'street',features:key.split('-')}),'build',undefined,{signal,halfFrame});
+ const {candidate,receipt}=await runGr3Runtime(source,createStorePlan({variant:'street',features:key.split('-')}),'build',undefined,{signal,halfFrame,compactCrop});
  if(e.aspect){
   need(receipt.m10v_aspect?.schema==='m10v-gr3-aspect/v1'&&receipt.m10v_aspect.raw_id===5,'crop extension build receipt missing');
   need(receipt.m10v_aspect.half_frame?.enabled===halfFrame,'half-frame model gate differs');
   const p=parts(source,candidate);
-  need(p.rtos.length===ASPECT_END-LOAD&&receipt.m10v_aspect.module_range?.[0]===0x540bc000&&sha(p.rtos.subarray(0x540bc000-LOAD))===receipt.m10v_aspect.module_sha256,'crop module readback differs');
+  const start=compactCrop?0x540ba000:0x540bc000,end=start+0x2000;
+  need(p.rtos.length===end-LOAD&&receipt.m10v_aspect.module_range?.[0]===start&&receipt.m10v_aspect.module_range?.[1]===end&&sha(p.rtos.subarray(start-LOAD))===receipt.m10v_aspect.module_sha256,'crop module readback differs');
   verifiedComponents.set(candidate,sha(p.rtos));
  }
  validateComponent(source,candidate,e);return candidate;
@@ -64,13 +65,13 @@ function validateComponent(source,component,e){
  need(structural.changedSections.join('|')==='RTOS','camera component changed unrelated section');
  const p=parts(source,component);
  need((p.rtos.length===COMPONENT_END-LOAD&&sha(p.rtos)===pins[key])||
-  (e.aspect&&p.rtos.length===ASPECT_END-LOAD&&sha(p.rtos)===verifiedComponents.get(component)),'camera component source pin differs');
+  (e.aspect&&[ASPECT_END,0x540bc000].includes(LOAD+p.rtos.length)&&sha(p.rtos)===verifiedComponents.get(component)),'camera component source pin differs');
  return p;
 }
-function bindHalfSetting(rtos,manifest){
+function bindHalfSetting(rtos,manifest,cropStart,cropEnd){
  const marker=Buffer.from('4137464700000000','hex');
- const at=rtos.indexOf(marker,0x540bc000-LOAD);
- need(at>=0&&at+8<=ASPECT_END-LOAD&&rtos.indexOf(marker,at+1)===-1,'half-frame setting binding differs');
+ const at=rtos.indexOf(marker,cropStart-LOAD);
+ need(at>=cropStart-LOAD&&at+8<=cropEnd-LOAD&&rtos.indexOf(marker,at+1)===-1,'half-frame setting binding differs');
  const count=manifest.symbols.m10v_settings_half_count;
  const apply=manifest.symbols.m10v_settings_half_apply;
  const select=manifest.symbols.m10v_half_pair_select;
@@ -100,6 +101,7 @@ function expectedImage(source,nativeCandidate,runtime,manifest,component,request
  need(inspectOfficial(source).model==='GR III'||!activeExtensions(e).length,'组合扩展当前仅支持 GR III');
  const original=parts(source,source),native=parts(source,nativeCandidate),c=validateComponent(source,component,e);
  const componentEnd=c?LOAD+c.rtos.length:COMPONENT_BASE;
+ const hasCropModule=!!(e.aspect&&c&&[ASPECT_END,0x540bc000].includes(componentEnd)),cropStart=componentEnd-0x2000;
  need(manifest.base===componentEnd,'composition native placement differs');
  const target=Buffer.from(native.decoded),rtos=target.subarray(native.sections.RTOS.offset,native.sections.RTOS.offset+native.sections.RTOS.size);
  let stockWords=0,halfSetting=null;
@@ -128,26 +130,26 @@ function expectedImage(source,nativeCandidate,runtime,manifest,component,request
   if(e.aspect){
    need(rtos.readUInt32LE(0x540b97e8-LOAD)===2,'component must disable its timestamp renderer');
    for(const [address,before,after] of resourceAdaptations){const off=address-LOAD;need(rtos.readUInt32LE(off)===before,'aspect resource preimage differs');const id=manifest.resources.last_id+(after===0xe30033a8?0:1);rtos.writeUInt32LE(((after&0xfffff000)|id)>>>0,off);}
-   if(componentEnd===ASPECT_END){
+   if(hasCropModule){
     const wideMarker=Buffer.from('413746572d030000','hex'),wideAt=rtos.indexOf(wideMarker,COMPONENT_END-LOAD);
-    need(wideAt>=0x540bc000-LOAD&&wideAt+8<=ASPECT_END-LOAD&&rtos.indexOf(wideMarker,wideAt+1)===-1,'16:9 resource binding differs');
+    need(wideAt>=cropStart-LOAD&&wideAt+8<=componentEnd-LOAD&&rtos.indexOf(wideMarker,wideAt+1)===-1,'16:9 resource binding differs');
     rtos.writeUInt32LE(manifest.resources.last_id+4,wideAt+4);
     const halfMarker=Buffer.from('413746482c03000000000000','hex'),halfAt=rtos.indexOf(halfMarker,COMPONENT_END-LOAD);
     if(manifest.camera_model==='gr3'){
-     need(halfAt>=0x540bc000-LOAD&&halfAt+12<=ASPECT_END-LOAD&&rtos.indexOf(halfMarker,halfAt+1)===-1,'half-frame model/resource binding differs');
+     need(halfAt>=cropStart-LOAD&&halfAt+12<=componentEnd-LOAD&&rtos.indexOf(halfMarker,halfAt+1)===-1,'half-frame model/resource binding differs');
      rtos.writeUInt32LE(manifest.resources.last_id+3,halfAt+4);
      if(manifest.film_library_enabled!==false){need(manifest.half_frame_icon?.id===877,'half-frame icon missing');rtos.writeUInt32LE(877,halfAt+8);}
-     if(manifest.menu_hub&&manifest.half_pair?.enabled)halfSetting=bindHalfSetting(rtos,manifest);
+     if(manifest.menu_hub&&manifest.half_pair?.enabled)halfSetting=bindHalfSetting(rtos,manifest,cropStart,componentEnd);
     }else need(halfAt===-1,'half-frame must be disabled for this model');
     const marker=Buffer.from('413752362b03000011030000','hex');
     const at=rtos.indexOf(marker,COMPONENT_END-LOAD);
-    need(at>=COMPONENT_END-LOAD&&at+marker.length<=ASPECT_END-LOAD&&rtos.indexOf(marker,at+1)===-1,'6x7 resource binding differs');
+    need(at>=cropStart-LOAD&&at+marker.length<=componentEnd-LOAD&&rtos.indexOf(marker,at+1)===-1,'6x7 resource binding differs');
     rtos.writeUInt32LE(manifest.resources.last_id+2,at+4);rtos.writeUInt32LE(manifest.resources.last_id,at+8);
     if(manifest.film_library_enabled!==false){
      const marker=Buffer.from('413741490000000000000000','hex'),iconAt=rtos.indexOf(marker,COMPONENT_END-LOAD);
-     need(iconAt>=COMPONENT_END-LOAD&&iconAt+16<=ASPECT_END-LOAD&&rtos.indexOf(marker,iconAt+1)===-1,'aspect icon binding differs');
+     need(iconAt>=cropStart-LOAD&&iconAt+16<=componentEnd-LOAD&&rtos.indexOf(marker,iconAt+1)===-1,'aspect icon binding differs');
      const entry=rtos.readUInt32LE(iconAt+12),icons=manifest.aspect_icons;
-     need(entry>=0x540bc000&&entry<ASPECT_END&&entry%4===0&&icons?.last_id===icons?.first_id+1,'aspect icon adapter differs');
+     need(entry>=cropStart&&entry<componentEnd&&entry%4===0&&icons?.last_id===icons?.first_id+1,'aspect icon adapter differs');
      rtos.writeUInt32LE(icons.first_id,iconAt+4);rtos.writeUInt32LE(icons.last_id,iconAt+8);
     }
    }
@@ -169,13 +171,14 @@ function expectedImage(source,nativeCandidate,runtime,manifest,component,request
   component_range:c?[COMPONENT_BASE,componentEnd]:null,native_range:[manifest.base,manifest.base+runtime.length],
   native_resource_range:[786,manifest.resources.last_id],aspect_resource_id:e.aspect?manifest.resources.last_id+1:null,
   shared_resource_routes:e.aspect?2:0,adapted_resource_words:e.aspect?6:0,component_stock_words:stockWords,
-  aspect_indicator:e.aspect&&componentEnd===ASPECT_END&&manifest.film_library_enabled!==false?{render_path:'native-grid-overlay/icon-blitter',first_id:manifest.aspect_icons.first_id,last_id:manifest.aspect_icons.last_id,width:60,height:40}:null,
-  six_by_seven_resource_id:e.aspect&&componentEnd===ASPECT_END?manifest.resources.last_id+2:null,
+  aspect_indicator:hasCropModule&&manifest.film_library_enabled!==false?{render_path:'native-grid-overlay/icon-blitter',first_id:manifest.aspect_icons.first_id,last_id:manifest.aspect_icons.last_id,width:60,height:40}:null,
+  crop_module_range:hasCropModule?[cropStart,componentEnd]:null,
+  six_by_seven_resource_id:hasCropModule?manifest.resources.last_id+2:null,
   half_pair:manifest.half_pair||{enabled:false},
-  half_frame:{enabled:!!(e.aspect&&componentEnd===ASPECT_END&&manifest.camera_model==='gr3'),raw_id:6,
+  half_frame:{enabled:!!(hasCropModule&&manifest.camera_model==='gr3'),raw_id:6,
    ...(halfSetting?{settings_switch:halfSetting}:{}),
-   resource_id:e.aspect&&manifest.camera_model==='gr3'?manifest.resources.last_id+3:null,
-   icon_id:e.aspect&&manifest.camera_model==='gr3'&&manifest.film_library_enabled!==false?877:null},
+   resource_id:hasCropModule&&manifest.camera_model==='gr3'?manifest.resources.last_id+3:null,
+   icon_id:hasCropModule&&manifest.camera_model==='gr3'&&manifest.film_library_enabled!==false?877:null},
   negative_grain_sites:e.negativeGrain?[0x53b348c0,0x53b3501e]:[],
   raw_nr:{configuration:e.rawNr,...rawNrEvidence(source,e.rawNr),patch_count:rawEdits.length,
    patched_bytes:rawEdits.reduce((n,p)=>n+p.replacementHex.length/2,0),

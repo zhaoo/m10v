@@ -56,7 +56,8 @@ uint32_t m10v_tone_menu_adj_matches(uint32_t controller,uint32_t row){
 extern void m10v_camera_library_adj_tone_set(uint32_t);
 extern uint32_t m10v_camera_library_adj_tone(void);
 /* ADJ's +0x28 callback runs on highlight, including initial selection.
- * Keep its candidate in the UI owner. The real OK callback commits below. */
+ * The native model must follow that cursor immediately, including Custom
+ * banks. Fn and shooting both read this model before an OK event exists. */
 static int adj_scope(uint32_t c){
     return c>=0x55000000u&&c<=0x80000000u-0x274u&&!(c&3u)&&
         *(const uint32_t *)(uintptr_t)c==0x53b394e0u&&
@@ -81,18 +82,13 @@ uint32_t m10v_tone_menu_adj_select(uint32_t controller,uint32_t row){
   return 0;
  }
 #if M10V_PHOTO_RECIPE
- M10V_LOG(380,controller,row,(uint32_t)(uintptr_t)m,adj_scope(controller));
  if(adj_scope(controller)&&shooting(m)){
-  uint32_t tone=m10v_tone_menu_index((uint32_t)(uintptr_t)m,row);
-  if(row!=12&&row!=13&&row<m10v_camera_library_menu_index()&&m10v_tone_valid(tone)){
-   m10v_camera_library_adj_tone_set(tone);
-   M10V_LOG(381,controller,row,tone,1);return 0;
-  }
   m10v_camera_library_adj_tone_set(0);
-  M10V_LOG(381,controller,row,tone,0);
-  /* Factory Custom1/2 select a backing bank. Leave their native handling
-   * to confirmation rather than showing an unrelated virtual look. */
-  return 0;
+  if(row>=m10v_camera_library_menu_index())return 0;
+  uint32_t result=adj_commit_row(controller,row,m);
+  M10V_LOG(382,controller,row,((fn1)0x532bd6b4u)((uint32_t)(uintptr_t)m),
+            ((fn1)0x532bd6d4u)((uint32_t)(uintptr_t)m));
+  return result;
  }
 #endif
  return adj_commit_row(controller,row,m);

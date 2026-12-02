@@ -72,7 +72,8 @@ def build_appended_slots(base, native_base, stock, symbols):
         # factory/config objects keep their stock extent. Clear at constructor,
         # checkout and return so reusing a slot cannot inherit an old identity.
         recipe_enabled='m10v_isp_frame_photo_recipe_write' in symbols
-        patch(0x53523984,0xe3043270,movw(3,0x4330 if recipe_enabled else 0x4280))
+        adjust_enabled='m10v_isp_frame_adjust_parameters' in symbols
+        patch(0x53523984,0xe3043270,movw(3,0x4340 if adjust_enabled else 0x4330 if recipe_enabled else 0x4280))
         identity_hooks['pool_init']=hook(0x535239e4,branch(0x535239e4,0x5355e87c,True),
             'push {r4,lr};mov r4,r0;bl 0x5355e87c;movw ip,#0x4270;movt ip,#7;add ip,r4,ip;'
             'mov r1,#0;str r1,[ip];str r1,[ip,#4];str r1,[ip,#8];str r1,[ip,#12];pop {r4,lr};b 0x535239e8')

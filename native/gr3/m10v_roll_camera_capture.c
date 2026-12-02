@@ -4,6 +4,9 @@
 #include "m10v_recorded_film.h"
 #include "m10v_roll_capture.h"
 #include "m10v_save_trace.h"
+#if M10V_DNG_CAPTURE
+#include "m10v_dng_capture.h"
+#endif
 #if M10V_LIVE_NATIVE_DEVICE
 #include "m10v_live_camera.h"
 #endif
@@ -113,6 +116,15 @@ void m10v_roll_camera_reserve(uint32_t recipe) {
         sample(&channel->still_claimed, observe(&channel->still_claimed) + 1);
 }
 
+static uint32_t dng_si(uint32_t group, uint32_t si) {
+#if M10V_DNG_CAPTURE
+    return m10v_dng_capture_canonical(group, si);
+#else
+    (void)group;
+    return si;
+#endif
+}
+
 static uint32_t output_kind(const m10v_roll_capture_channel *channel, uint32_t group, uint32_t descriptor) {
     uint32_t base = group + GROUP_STRIDE * channel->save.stream;
     if (descriptor == base + GROUP_JPEG) return channel->save.expected & M10V_ROLL_SAVE_JPEG;
@@ -148,7 +160,7 @@ void m10v_roll_camera_group_start(uint32_t request, uint32_t config) {
     }
     uint32_t base = group + GROUP_STRIDE * stream;
     if ((!(mask & M10V_ROLL_SAVE_JPEG) || word(base + GROUP_JPEG + DESCRIPTOR_SI) == si) &&
-        (!(mask & M10V_ROLL_SAVE_DNG) || word(base + GROUP_DNG + DESCRIPTOR_SI) == si) &&
+        (!(mask & M10V_ROLL_SAVE_DNG) || dng_si(group, word(base + GROUP_DNG + DESCRIPTOR_SI)) == si) &&
         m10v_roll_save_begin(&channel->save, load(&channel->ticket), group, si, stream, mask))
         store(&channel->group, group);
 }
@@ -162,7 +174,9 @@ static uint32_t writer_kind(const m10v_roll_capture_channel *channel, uint32_t w
         word(writer + 8u) != descriptor + DESCRIPTOR_REGISTRY)
         return 0;
     uint32_t kind = output_kind(channel, group, descriptor);
-    return kind && same_shot(channel, word(descriptor + DESCRIPTOR_SI)) ? kind : 0;
+    uint32_t si = word(descriptor + DESCRIPTOR_SI);
+    if (kind == M10V_ROLL_SAVE_DNG) si = dng_si(group, si);
+    return kind && same_shot(channel, si) ? kind : 0;
 }
 
 void m10v_roll_camera_writer_start(uint32_t writer) {
@@ -193,6 +207,7 @@ void m10v_roll_camera_output(uint32_t writer, uint32_t descriptor, uint32_t grou
     if (!kind || load(&channel->group) != group || word(writer + 0x10u) != descriptor) return;
     uint32_t evidence = load(&channel->reached_outputs) & load(&channel->marked_outputs) & kind;
     (void)m10v_roll_save_output(&channel->save, load(&channel->ticket), group, descriptor,
+                               kind == M10V_ROLL_SAVE_DNG ? dng_si(group, word(descriptor + DESCRIPTOR_SI)) :
                                word(descriptor + DESCRIPTOR_SI), evidence != 0, status);
 }
 
@@ -230,6 +245,9 @@ int m10v_roll_camera_write_tag(const uint32_t *setter, uint32_t *entry) {
     ((void (*)(void *))0x535d02f4u)(entry);
     uint32_t si = setter[6];
     m10v_roll_capture_channel *channel = m10v_roll_device_capture_channel();
+    uint32_t writer = channel ? load(&channel->writer) : 0;
+    uint32_t kind = writer_kind(channel, writer);
+    if (kind == M10V_ROLL_SAVE_DNG) si = dng_si(load(&channel->group), si);
     if (!same_shot(channel, si)) return 1;
     uint8_t marker[M10V_ROLL_MARKER_BYTES];
     if (!m10v_roll_capture_copy_marker(channel, si, load(&channel->si_generation), marker)) return 1;
@@ -238,8 +256,9 @@ int m10v_roll_camera_write_tag(const uint32_t *setter, uint32_t *entry) {
     const uint8_t *readback = (const void *)(uintptr_t)entry[4];
     for (uint32_t i = 0; i < sizeof(marker); i++)
         if (readback[i] != marker[i]) return 1;
-    uint32_t writer = load(&channel->writer), kind = writer_kind(channel, writer);
-    if (kind && word(word(writer + 0x10u) + DESCRIPTOR_SI) == si)
+    uint32_t descriptor_si = kind ? word(word(writer + 0x10u) + DESCRIPTOR_SI) : 0;
+    if (kind == M10V_ROLL_SAVE_DNG) descriptor_si = dng_si(load(&channel->group), descriptor_si);
+    if (kind && descriptor_si == si)
         __atomic_fetch_or(&channel->marked_outputs, kind, __ATOMIC_RELEASE);
     return 1;
 }

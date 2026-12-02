@@ -1,9 +1,13 @@
 #include "m10v_tone.h"
 #include "m10v_isp_recipe_color.h"
+#include "m10v_dng_capture.h"
 #include <stddef.h>
 #include "m10v_custom_isp.h"
 #include "m10v_film_identity.h"
 #include "m10v_recorded_film.h"
+#if M10V_PHOTO_RECIPE
+#include "m10v_film_adjustments.h"
+#endif
 #if M10V_PURE_ISP_EFFECTS
 #include "m10v_isp_effects_pipeline.h"
 #endif
@@ -48,6 +52,8 @@ void m10v_isp_frame_identity_clear(uint32_t si){
 #if M10V_PHOTO_RECIPE
  uint32_t *payload=m10v_photo_recipe_owned(si,p);
  if(payload)__atomic_store_n(payload,0,__ATOMIC_RELEASE);
+ m10v_adjust_shot *adjust=m10v_adjust_shot_owned(si);
+ if(adjust)__atomic_store_n(&adjust->magic,0,__ATOMIC_RELEASE);
 #endif
  __atomic_store_n(&p->magic,0,__ATOMIC_RELEASE);p->generation++;p->code=0;p->check=0;
 }
@@ -142,7 +148,7 @@ _Static_assert(M10V_CAPTURE_RAW_TOKEN_OFFSET+M10V_CAPTURE_RAW_TOKEN_BYTES<=M10V_
 _Static_assert(M10V_SAVE_STAMP_OFFSET+M10V_SAVE_STAMP_BYTES==M10V_SAVE_CUSTOM_ISP_OFFSET,"stamp before custom ISP");
 #if M10V_PURE_ISP_EFFECTS
 _Static_assert(M10V_SAVE_CUSTOM_ISP_OFFSET+M10V_SAVE_CUSTOM_ISP_BYTES==M10V_ISP_EFFECTS_SHOT_OFFSET&&
-    M10V_ISP_EFFECTS_SHOT_OFFSET+M10V_ISP_EFFECTS_SHOT_BYTES+(M10V_TORN_ENABLED?32u:0u)==M10V_SAVE_RECIPE_EXTENDED_BYTES,"pure ISP allocation extent");
+    M10V_ISP_EFFECTS_SHOT_OFFSET+M10V_ISP_EFFECTS_SHOT_BYTES+(M10V_TORN_ENABLED?32u:0u)==M10V_SAVE_RECIPE_CORE_BYTES,"pure ISP allocation extent");
 #else
 _Static_assert(M10V_SAVE_CUSTOM_ISP_OFFSET+M10V_SAVE_CUSTOM_ISP_BYTES==M10V_SAVE_RECIPE_EXTENDED_BYTES,"custom ISP allocation extent");
 #endif
@@ -228,6 +234,9 @@ int m10v_isp_frame_raw_snapshot(void *recipe,uint32_t mode,uint32_t code){
  m10v_film_identity *lease=m10v_film_identity_owned(si);
  if(!lease)return 0;
 #if M10V_PHOTO_RECIPE
+ /* RAW development owns its current native controls, even when a pool
+  * lease previously carried a captured film's frozen adjustments. */
+ m10v_adjust_isp_clear(si);
  uint32_t *payload=m10v_photo_recipe_owned(si,lease);
  if(payload)__atomic_store_n(payload,0,__ATOMIC_RELEASE);
 #endif
@@ -361,6 +370,10 @@ static int recipe_producer(void *recipe){
     uint32_t producer_tone=((const volatile uint8_t *)si)[0x77c];
     if(!M10V_RENDER_PREVIEW(&state,producer_tone))return 0;
     if(state.reserved&510u)return producer_mutating(s);
+#if M10V_PHOTO_RECIPE
+    uint32_t adjustments=0,adjust_slot=m10v_tone_slot(producer_tone);
+    if(adjust_slot<M10V_SLOT_COUNT&&!m10v_camera_library_adjustments(&state,adjust_slot,&adjustments))return producer_mutating(s);
+#endif
     m10v_isp_frame_identity_clear((uint32_t)si);
     if(!m10v_tone_valid(producer_tone))return 0;
     if(m10v_camera_library_mutation_busy())return producer_mutating(s);
@@ -372,6 +385,9 @@ static int recipe_producer(void *recipe){
     /* The exposed frame owns its tone. UI Property can already name a later
      * shot by task submission; never use it to recolor a queued exposure. */
     s->selected_tone=(uint16_t)producer_tone;
+#if M10V_PHOTO_RECIPE
+    if(!m10v_adjust_isp_freeze((uint32_t)(uintptr_t)recipe,(uint32_t)si,adjustments))return producer_mutating(s);
+#endif
     identity_publish((uint32_t)si,&state,producer_tone);
     uint32_t slot=m10v_tone_slot(producer_tone);
     if(slot<M10V_SLOT_COUNT&&M10V_CUSTOM(state.slots[slot].film)){
@@ -394,6 +410,7 @@ static int recipe_producer(void *recipe){
 #endif
 }
 int m10v_isp_frame_recipe_producer(void *recipe){
+    if(m10v_dng_capture_stock_inline((uint32_t)(uintptr_t)recipe))return 0;
 #if M10V_RAW_DEVELOPMENT
     m10v_isp_recipe_color *s=owned(recipe);
     if(s&&raw_mode(*(const uint32_t *)((const uint8_t *)recipe+0x18u)))return 0;
@@ -407,9 +424,13 @@ int m10v_isp_frame_recipe_producer(void *recipe){
         photo_recipe_freeze((uint32_t)(uintptr_t)recipe,
             *(const uint32_t *)((const uint8_t *)recipe+0x44c8u),&s->state,s->selected_tone);
 #endif
+#if M10V_DNG_CAPTURE
+    m10v_dng_capture_attach((uint32_t)(uintptr_t)recipe);
+#endif
     return result;
 }
 int m10v_isp_frame_recipe_begin(const void *context,void *tuning,void *info){
+    if(m10v_dng_capture_stock_inline((uint32_t)(uintptr_t)context-0x96cu))return 0;
     m10v_isp_recipe_color *s=from_context(context);
 #if M10V_RAW_DEVELOPMENT
     if(s&&s->magic==M10V_ISP_RECIPE_RAW_MAGIC)return raw_begin(s,context,tuning,info);
@@ -457,6 +478,7 @@ int m10v_isp_frame_recipe_begin(const void *context,void *tuning,void *info){
     s->busy=1;return 1;
 }
 int m10v_isp_frame_recipe_finish(const void *context){
+    if(m10v_dng_capture_stock_inline((uint32_t)(uintptr_t)context-0x96cu))return 0;
     m10v_isp_recipe_color *s=from_context(context);
 #if M10V_RAW_DEVELOPMENT
     if(s&&s->magic==M10V_ISP_RECIPE_RAW_MAGIC)return raw_finish(s,context);
@@ -542,6 +564,15 @@ static m10v_isp_recipe_color *grain_owner(const void *context){
 }
 #endif
 uint32_t m10v_isp_frame_recipe_grain_settings(const void *context,void *params,uint32_t execution){
+    if(m10v_dng_capture_stock_inline((uint32_t)(uintptr_t)context-0x4320u)){
+        /* Native constructors clear only this field's low byte. Remove all
+         * four bytes of our previous private owner before native execution;
+         * preserve the original body grain/clarity parameter values. */
+        uintptr_t p=(uintptr_t)params;
+        if(!(p&3u)&&p>=0x55000000u&&p<=0x80000000u-0x34u)
+            *(uint32_t *)(p+0x20u)=0;
+        return 0;
+    }
 #if M10V_ISP_NATIVE_GRAIN_MODE
 #if M10V_PURE_ISP_EFFECTS
     /* Invalid ownership also fails closed with respect to the original RNG. */
@@ -613,6 +644,7 @@ uint32_t m10v_isp_frame_recipe_grain_settings(const void *context,void *params,u
 #endif
 }
 void m10v_isp_frame_recipe_grain_done(const void *context,const void *params,uint32_t result){
+    if(m10v_dng_capture_stock_inline((uint32_t)(uintptr_t)context-0x4320u))return;
 #if M10V_ISP_SHARED_HDF
     m10v_hdf_done((uint32_t)(uintptr_t)context,(uint32_t)(uintptr_t)params,result);
 #endif
@@ -693,6 +725,7 @@ void m10v_isp_frame_live_prepare(void *tuning,const void *info){
 #if M10V_PHOTO_RECIPE
     uint32_t *slot=(uint32_t *)((uint8_t *)tuning+0x210);
     *slot&=0x100u;
+    *(uint32_t *)((uint8_t *)tuning+0x214)=0;
 #endif
     const uint8_t *frame=info;uint32_t si=*(const uint32_t *)(frame+0x82d0);
     if((frame[0x82ac]!=1&&frame[0x82ac]!=2)||si<0x55000000u||si>0x80000000u-0x80000u)return;
@@ -703,6 +736,7 @@ void m10v_isp_frame_live_prepare(void *tuning,const void *info){
     if(m10v_tone_valid(candidate)){
         *slot|=candidate;
         if(candidate>=25)((uint8_t *)tuning)[0x1a8]=255;
+        if(M10V_RENDER_PREVIEW(&state,candidate))m10v_adjust_isp_live(tuning,&state,candidate);
         return;
     }
 #endif
@@ -710,6 +744,9 @@ void m10v_isp_frame_live_prepare(void *tuning,const void *info){
     /* Clear the previous custom banks even when current UI tone is stock.
      * Raw stock frames remain entirely outside our base-neutralization route. */
     if(raw_slot<M10V_SLOT_COUNT&&M10V_RENDER_PREVIEW(&state,raw_tone)&&state.slots[raw_slot].film>=33){
+#if M10V_PHOTO_RECIPE
+        m10v_adjust_isp_live(tuning,&state,raw_tone);
+#endif
         /* Original Live Make otherwise reuses already written frame banks.
          * Invalidate only its internal cached-tone byte; original Make restores
          * it from unmodified SI and reconstructs clean base parameters. */

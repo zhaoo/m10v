@@ -57,7 +57,7 @@ export function halfPairIipPatches(runtime,m){
  need(pair.enabled===true&&pair.schema==='m10v-half-pair/v1'&&pair.backend==='native-IIP'&&pair.storage==='owned-native-bank'&&
   pair.frame_filesystem_calls===0&&pair.cpu_pixel_reads===0&&pair.cpu_pixel_writes===0&&pair.first_original_preserved===true&&pair.camera_tested===false,
  'native backend/ownership/evidence contract differs');
- need(Buffer.isBuffer(runtime)&&Number.isInteger(m.base)&&m.base>=0x540be000&&m.base%16===0&&m.camera_model==='gr3'&&m.symbols,'GR III aspect runtime missing');
+ need(Buffer.isBuffer(runtime)&&Number.isInteger(m.base)&&m.base>=0x540bc000&&m.base%16===0&&m.camera_model==='gr3'&&m.symbols,'GR III aspect runtime missing');
  need(!Object.hasOwn(m.symbols,'m10v_half_pair_compose'),'retired CPU compositor is linked');
  need(!runtime.includes(Buffer.from('HALFPAIR.BIN'))&&!runtime.includes(Buffer.from('HALFPAIR.BIN','utf16le')),'retired photo-file path is linked');
  sourceHashes(m.sources,halfPairIipSources,'central');

@@ -54,15 +54,17 @@ class _FnCamera(CameraAdjTests):
         elif address in (self.symbols.get('m10v_companion_ui_storage_enter'),
                          self.symbols.get('m10v_companion_ui_storage_current'),
                          self.symbols.get('m10v_companion_ui_storage_leave')):result=1
-        elif address in (0x53825648,0x53825fa8) and c==len(self.state_bytes):
+        elif address in (0x53825648,0x53825fa8) and c in (184,236):
             name=bytes(u.mem_read(b,12)).split(b'\0')[0]
             if address==0x53825fa8:
                 result=int(not self.save_fail)
-                if result:self.files[name]=bytes(u.mem_read(d,c))
-            else:
-                result=int(name in self.files)
                 if result:
-                    u.mem_write(d,self.files[name]);self.state_bytes[:]=self.files[name]
+                    saved=bytes(u.mem_read(d,c));self.files[name]=saved
+                    self.state_bytes[:]=saved[8:192] if c==236 else saved
+            else:
+                result=int(name in self.files and len(self.files[name])==c)
+                if result:
+                    u.mem_write(d,self.files[name])
         elif address==self.symbols.get('m10v_debug_log'):
             fifth=int.from_bytes(u.mem_read(u.reg_read(UC_ARM_REG_SP),4),'little')
             self.film_trace.append((a,b,c,d,fifth));result=1
@@ -121,7 +123,9 @@ class ExtendedAdjFnTests(unittest.TestCase):
                     self.assertEqual(cam.u.mem_read(ui+0x198,1)[0],tone,
                         'extended ADJ Fn incorrectly opened the confirmed active film')
                     previous=bytes(cam.state_bytes)
-                    result=cam.execute(cam.symbols['m10v_detail_control'],RETURN,2,ui,(3<<8)|grain)
+                    # Composite journal validates both pages plus readback;
+                    # keep a finite bound for this UI/storage operation.
+                    result=cam.execute(cam.symbols['m10v_detail_control'],RETURN,2,ui,(3<<8)|grain,instruction_limit=500000)
                     self.assertEqual(result,1)
                     self.assertEqual(cam.state_bytes[14+slot*8],grain)
                     for other in range(10):

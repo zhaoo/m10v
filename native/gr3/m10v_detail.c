@@ -1,10 +1,21 @@
 /* Stock ImageControlDetailController adapter. No private allocator, shadow
  * settings or stock parameter storage. Callbacks follow stock immediate update
  * semantics; journal failure restores the visible slider to committed state. */
+#ifndef M10V_PHOTO_RECIPE
+#define M10V_PHOTO_RECIPE 0
+#endif
 #include "m10v_tone.h"
 #include "m10v_library.h"
 #include "m10v_debug.h"
 #include "m10v_menu_detail_style.h"
+#if M10V_PHOTO_RECIPE
+#include "m10v_film_adjustments.h"
+#if M10V_MENU_HUB
+#include "m10v_film_wb.h"
+#endif
+extern const uint32_t m10v_detail_mono_tables;
+static int monochrome(uint32_t film){return film==75||M10V_D76(film)||film==314||film==315||film==328||film==291;}
+#endif
 #ifndef M10V_ISP_NATIVE_GRAIN_MODE
 #define M10V_ISP_NATIVE_GRAIN_MODE 0
 #endif
@@ -87,21 +98,30 @@ static int slot(uint32_t ui){
  if(!ram(ui,0x1a0))return -1;
  const uint8_t *m=(const uint8_t *)(uintptr_t)ui;
  if(m[0x199]>2||m[0x19a]>=M10V_TONE_CHOICES||m[0x19b]||m[0x19d])return -1;
+#if M10V_PHOTO_RECIPE
+ if(m[0x19a])return -1; /* Only the proven appended-carrier kind0 table. */
+#endif
  for(uint32_t i=0;i<M10V_SLOT_COUNT;i++)if(m[0x198]==m10v_slot_tone(i))return (int)i;
  return -1;
 }
 static int load(uint32_t ui,m10v_library_state *s){
  int i=slot(ui);if(i<0)return -1;
- if(m10v_camera_library_load(s)<0)return -1;
+ if(!m10v_camera_library_preview(s)&&m10v_camera_library_load(s)<0)return -1;
  return m10v_library_valid(s)?i:-1;
 }
 uint32_t m10v_detail_table(uint32_t ui){
  m10v_library_state s;
  int i=load(ui,&s);if(i<0)return 0x53b3488cu;
  uint32_t film=s.slots[i].film;
+#if M10V_PHOTO_RECIPE
+ if(monochrome(film))return (uint32_t)(uintptr_t)&m10v_detail_mono_tables;
+#endif
  return (uint32_t)(uintptr_t)(film==290?&m10v_detail_pixel_tables:film==M10V_CHAR_ID?&m10v_detail_charmera_tables:film==67?&m10v_detail_phoenix_tables:m10v_800t_halation_film(film)?&m10v_detail_tables:film==68?&m10v_detail_red_tables:&m10v_detail_common_tables);
 }
 static uint32_t value(const m10v_library_state *s,uint32_t target,uint32_t field){
+#if M10V_PHOTO_RECIPE
+ if(field>=12){uint32_t packed=0;m10v_camera_library_adjustments(s,target,&packed);return m10v_adjust_get(packed,field-12);}
+#endif
  const m10v_slot *v=&s->slots[target];
 #if M10V_PURE_ISP_EFFECTS
  const m10v_film_effects *e=&s->effects[target];
@@ -120,7 +140,7 @@ static uint32_t value(const m10v_library_state *s,uint32_t target,uint32_t field
  return field==10?s->effects[target].film_exposure:0;
 }
 static uint32_t limit(uint32_t field){
- static const uint8_t limits[13]={8,8,8,3,2,3,4,2,3,0,2,3,3};return limits[field];
+ static const uint8_t limits[12]={8,8,8,3,2,3,4,2,3,0,2,3};return field>=12?8:limits[field];
 }
 uint32_t m10v_detail_control(uint32_t op,uint32_t ui,uint32_t arg){
  /* Native rows already use this rectangle. Only resize when an EI row
@@ -140,7 +160,7 @@ uint32_t m10v_detail_control(uint32_t op,uint32_t ui,uint32_t arg){
    /* Only the private text values in the stock Fn rail use the wider accent
     * treatment. x=52 tags that treatment on recycled LabelViews. */
    if(!i&&ram(view,0xf4)){
-    if(field>=18&&field<=29&&field!=29&&slot(ui)>=0){
+    if(field>=18&&field<=35&&field!=29&&slot(ui)>=0){
      x=52;width=64;
      ((fn2)0x53390d6cu)(view,10);
     }else if(bounds[0]==52){
@@ -155,19 +175,31 @@ uint32_t m10v_detail_control(uint32_t op,uint32_t ui,uint32_t arg){
   return 1;
  }
  m10v_library_state s;int target=load(ui,&s);if(target<0)return 0;
+#if M10V_PHOTO_RECIPE && M10V_MENU_HUB
+ if(op==10)return m10v_wb_open(ui,(uint32_t)target);
+#endif
  uint32_t field=arg,v=arg&255;
  if(op==2)field=arg>>8;
  if(op==3)field=arg>>16;
  if(op==4)field=((fn1)0x531b01d0u)(ui)-18;
  uint32_t film=s.slots[target].film;
+#if M10V_PHOTO_RECIPE && M10V_MENU_HUB
+ if(field==17){
+  if(op!=3)return 0;
+  uint32_t list=*(const uint32_t *)(uintptr_t)(ui+0x194);if(!ram(list,4))return 0;
+  uint32_t row=((fn2)0x53394758u)(list,arg&65535);if(!ram(row,4))return 0;
+  ((text_fn)0x5339e2f8u)(row,648,"WB");return 1;
+ }
+#endif
  if(op==9)return film==67?1:2;
  uint32_t special=m10v_800t_halation_film(film)||film==67;
- if(op!=7&&(field>11||field==9||(field==11&&film!=M10V_CHAR_ID)||
+ if(op!=7&&(field>(M10V_PHOTO_RECIPE?16u:11u)||field==9||(field==11&&film!=M10V_CHAR_ID)||
     (field>=5&&field<=8&&!M10V_PURE_ISP_EFFECTS)||
     (field==4&&(!M10V_UNIVERSAL_HALATION||special))||
     (field==3&&!M10V_PURE_ISP_EFFECTS&&(!M10V_ISP_NATIVE_GRAIN_MODE||film==M10V_CHAR_ID||film==M10V_PIXEL_ID))||
     (field<3&&!M10V_UNIVERSAL_HALATION&&!special)||(field==10&&film!=68&&film!=67)))return 0;
  if(op==4){
+  if(field>=12)return 4;
   if(field>=10){
    m10v_library_init(&s);
    return s.slots[target].film==film?value(&s,(uint32_t)target,field):0;
@@ -182,12 +214,13 @@ uint32_t m10v_detail_control(uint32_t op,uint32_t ui,uint32_t arg){
  if(op==2||op==7){
   if(op==2&&(v>limit(field)||(field==10&&film==67&&v>1)))return 0;
   uint32_t previous=op==2?value(&s,(uint32_t)target,field):0;
-  M10V_LOG(362,ui,op,arg,(uint32_t)target);
-  M10V_LOG(363,ui,film,s.sequence,s.crc);
   int result;
   if(op==2&&field==6)M10V_EXIT_LOG(312,ui,previous,v,s.sequence);
   if(op==2&&field==3)M10V_EXIT_LOG(314,ui,previous,v,s.sequence);
   if(op==7)result=m10v_camera_library_reset(&s,(uint32_t)target);
+#if M10V_PHOTO_RECIPE
+  else if(field>=12)result=m10v_camera_library_adjust(&s,(uint32_t)target,field-12,v);
+#endif
   else if(op==2&&M10V_UNIVERSAL_HALATION&&field==4){
    uint32_t profile=v==1?M10V_HALO_SPILL:v==2?M10V_HALO_STREAK:M10V_HALO_OFF;
    uint32_t gain=old->halo_gain;if(v&&!gain)gain=3;
@@ -207,7 +240,13 @@ uint32_t m10v_detail_control(uint32_t op,uint32_t ui,uint32_t arg){
   if(op==2&&field==6)M10V_EXIT_LOG(313,ui,v,(uint32_t)result,s.sequence);
   if(op==2&&field==3)M10V_EXIT_LOG(315,ui,v,(uint32_t)result,s.sequence);
   M10V_LOG(70,18+field,previous,v,((uint32_t)target<<16)|(uint16_t)result);
-  M10V_LOG(364,ui,(uint32_t)target,(uint32_t)result,s.sequence);
+  /* A debug page is a synchronous SD transaction. Log reset/failure, not
+   * every successful slider step; the verified journal holds final values. */
+  if(result||op==7){
+   M10V_LOG(362,ui,op,arg,(uint32_t)target);
+   M10V_LOG(363,ui,film,s.sequence,s.crc);
+   M10V_LOG(364,ui,(uint32_t)target,(uint32_t)result,s.sequence);
+  }
   if(result){
    uint32_t slider=*(const uint32_t *)(uintptr_t)(ui+0x164),caption=*(const uint32_t *)(uintptr_t)(ui+0x160);
    if(op==2&&ram(slider,4))((fn2)0x5339ee0cu)(slider,previous);
@@ -226,8 +265,9 @@ uint32_t m10v_detail_control(uint32_t op,uint32_t ui,uint32_t arg){
    * waves, histogram, grain and exposure compensation. No resource directory is modified.
    * Enum values retain the slider's exact 0-based range; RED uses EI125/64/250.
    * Its three-digit value alone gets 60px, still inside the native 120px rail. */
-  static const uint16_t icons[13]={484,473,398,478,484,484,648,473,398,0,648,648,648};
+  static const uint16_t icons[17]={484,473,398,478,484,484,648,473,398,0,648,648,648,398,484,478,473};
   v=value(&s,(uint32_t)target,field);char text[4]={(char)('0'+v),0,0,0};
+  if(field>=12){text[0]=v<4?'-':v>4?'+':'0';text[1]=v==4?0:(char)('0'+(v<4?4-v:v-4));}
   static const char leak_position[5][4]={"L","U","R","D","Rnd"};
   if(field==10){text[0]=v==1?'6':v==2?'2':'1';text[1]=v==1?'4':v==2?'5':'2';text[2]=v==1?0:v==2?'0':'5';}
   if(field==10&&film==67){text[0]=v?'1':'2';text[1]=v?'2':'0';text[2]='0';}

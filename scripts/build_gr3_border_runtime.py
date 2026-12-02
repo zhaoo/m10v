@@ -119,7 +119,7 @@ def _externals(externals,base):
     return result
 
 
-def _compile_component(base,guard_code,guard_symbols,externals):
+def _compile_component(base,guard_code,guard_symbols,externals,dng_flags=()):
     compiler=shutil.which('clang')
     if not compiler:raise RuntimeError('clang required for standalone border runtime')
     code=bytearray(guard_code);symbols=dict(guard_symbols);addresses={**externals,**symbols}
@@ -131,7 +131,7 @@ def _compile_component(base,guard_code,guard_symbols,externals):
         for index,(source,exports) in enumerate(MODULES):
             address=align16(base+len(code));code.extend(bytes(address-base-len(code)))
             obj=tmp/f'module{index}.o'
-            subprocess.run([compiler,*FLAGS,'-I',str(ROOT/'native/gr3'),'-include',str(check),
+            subprocess.run([compiler,*FLAGS,*dng_flags,'-I',str(ROOT/'native/gr3'),'-include',str(check),
                 '-c',str(ROOT/source),'-o',str(obj)],check=True,capture_output=True)
             block,entries=link_object(obj.read_bytes(),address,addresses,
                                      prefix='m10v_zoom_',additional_exports=exports)
@@ -140,7 +140,7 @@ def _compile_component(base,guard_code,guard_symbols,externals):
             sections.append({'name':source,'address':address,'bytes':len(block),'symbols':entries})
         address=align16(base+len(code));code.extend(bytes(address-base-len(code)))
         asm=tmp/'runtime_hooks.S';asm.write_text(HOOK_ASSEMBLY);obj=tmp/'runtime_hooks.o'
-        subprocess.run([compiler,*FLAGS,'-c',str(asm),'-o',str(obj)],check=True,capture_output=True)
+        subprocess.run([compiler,*FLAGS,*dng_flags,'-c',str(asm),'-o',str(obj)],check=True,capture_output=True)
         block,entries=link_object(obj.read_bytes(),address,
             {**addresses,'border_original_submit':0x536abd28,'border_after_resize_resume':0x534ff45c},
             prefix='m10v_zoom_',additional_exports=HOOK_EXPORTS)
@@ -150,7 +150,7 @@ def _compile_component(base,guard_code,guard_symbols,externals):
     return bytes(code),symbols,sections,subprocess.check_output([compiler,'--version'],text=True).splitlines()[0]
 
 
-def build(base=0x54160000,stock=None,externals=None,camera_model='gr3',enabled=False,out_dir=None,trace_log=0,compact_guard=False):
+def build(base=0x54160000,stock=None,externals=None,camera_model='gr3',enabled=False,out_dir=None,trace_log=0,compact_guard=False,dng_capture_offset=0):
     if type(enabled)is not bool:raise ValueError('runtime enabled must be an explicit boolean')
     if type(compact_guard)is not bool:raise ValueError('compact_guard requires explicit boolean')
     disabled={'schema':'m10v-border-runtime-component/v1','enabled':False,'code_bytes':0,
@@ -175,7 +175,8 @@ def build(base=0x54160000,stock=None,externals=None,camera_model='gr3',enabled=F
     source_hashes=_source_hashes()
     guard_code,guard_report=guard.build(base,stock,border_enabled=True,internal_guard_research=True,camera_model=camera_model,trace_log=trace_log,compact=compact_guard)
     if set(guard_report['symbols'])&set(externals):raise ValueError('caller must not duplicate standalone guard exports')
-    code,symbols,sections,compiler=_compile_component(base,guard_code,guard_report['symbols'],externals)
+    dng_flags=(f'-DM10V_DNG_CAPTURE=1',f'-DM10V_DNG_CAPTURE_OFFSET={hex(dng_capture_offset)}') if dng_capture_offset else ()
+    code,symbols,sections,compiler=_compile_component(base,guard_code,guard_report['symbols'],externals,dng_flags)
     if _source_hashes()!=source_hashes:raise ValueError('border component sources changed during compilation; rebuild a stable snapshot')
     patches=[dict(p) for p in guard_report['patches']]
     for at,expected,symbol,link,role in HOOKS:
@@ -192,7 +193,7 @@ def build(base=0x54160000,stock=None,externals=None,camera_model='gr3',enabled=F
         'symbols':symbols,'sections':sections,'patches':patches,'guard':guard_report,
         'camera_model':camera_model,'original_version':model['version'],'original_rtos_sha256':model['sha256'],
         'verified_abi_spans':spans,'model_layout_verified':True,'physical_model_support_verified':False,
-        'compiler':compiler,'flags':FLAGS,'compiled_sources':[source for source,_ in MODULES],
+        'compiler':compiler,'flags':[*FLAGS,*dng_flags],'compiled_sources':[source for source,_ in MODULES],
         'sources':source_hashes,
         'hook_source_sha256':digest(HOOK_ASSEMBLY.encode()),
         'reused_central_symbols':{name:externals[name] for name in REUSED},

@@ -1,4 +1,5 @@
 #include "m10v_border_runtime.h"
+#include "m10v_dng_capture.h"
 #include "m10v_border_prepare.h"
 #include "m10v_border_shot.h"
 #include "m10v_border_bank.h"
@@ -34,6 +35,7 @@ static void trace_prepare(uint32_t recipe,uint32_t stage,uint32_t reason){
     (void)m10v_save_trace_recipe_mark(recipe,197u,0x424f5244u,stage,reason);
 }
 void m10v_border_runtime_before_submit(uint32_t module,uint32_t config){
+    if(m10v_dng_capture_stock_inline(config-0x96cu))return;
     if(!ram(config,0x60u)||config<0x5500096cu)return;
     uint32_t recipe=config-0x96cu,style;
     if(!m10v_border_shot_read(recipe,&style)||style==M10V_BORDER_OFF)return;
@@ -147,6 +149,7 @@ static int fail(uint32_t recipe,uint32_t before,int result){
     if(!m10v_border_shot_transition(recipe,before,after))hold();return result;
 }
 int m10v_border_runtime_after_resize(uint32_t module,uint32_t config){
+    if(m10v_dng_capture_stock_inline(config-0x904u))return 0;
     if(!ram(config,0x60u)||config<0x55000904u)return -1;
     uint32_t recipe=config-0x904u,style,orientation;
     if(!m10v_border_shot_read(recipe,&style))return -1;
@@ -234,6 +237,7 @@ int m10v_border_runtime_after_resize(uint32_t module,uint32_t config){
  * encoder handoff is the last owned point at which those descriptors may be
  * restored without touching a photo pixel on the CPU. */
 int m10v_border_runtime_jpeg(uint32_t context){
+    if(m10v_dng_capture_stock_inline(context-0x9b8u))return 0;
     int library=m10v_capture_library(context);
     if(!ram(context,0x50u)||context<0x550009b8u)return library;
     uint32_t recipe=context-0x9b8u,style,orientation;

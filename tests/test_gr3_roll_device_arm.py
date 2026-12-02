@@ -320,7 +320,7 @@ class RollDevice(unittest.TestCase):
         lease, manager = si+0x74270, 0x55450000
         request, holder, setter, entry, tag = 0x55844000, 0x55844100, 0x55844200, 0x55844300, 0x55844400
         m.set(0x55345328,manager)
-        m.set(manager+0x20,0x74280)
+        m.set(manager+0x20,self.manifest.get('film_adjustments',{}).get('si_extent',0x74280))
         m.set(manager+0x88,si)
         m.set(lease+4,17)
 

@@ -52,6 +52,9 @@ static uint32_t filesystem(void) {
 static void copy(m10v_library_state *dst, const m10v_library_state *src) {
     for (uint32_t i = 0; i < sizeof(*src); ++i) ((uint8_t *)dst)[i] = ((const uint8_t *)src)[i];
 }
+#if M10V_PHOTO_RECIPE
+#include "m10v_film_adjustments_camera.inc"
+#endif
 #ifndef M10V_LIVE_COLOR
 #define M10V_LIVE_COLOR 0
 #endif
@@ -60,12 +63,21 @@ static void copy(m10v_library_state *dst, const m10v_library_state *src) {
 #define PREVIEW_BYTES 0x4000u
 #define PREVIEW_MAGIC 0x3856504du
 typedef struct {
+#if M10V_PHOTO_RECIPE
+ uint16_t id,bank;
+ uint32_t adjustments;
+#else
  uint32_t id,bank;
+#endif
  m10v_isp_frame_target target;
 #if M10V_PHOTO_RECIPE
  uint8_t hash[32];
 #endif
 } custom_profile;
+#if M10V_PHOTO_RECIPE
+_Static_assert(offsetof(custom_profile,target)==8&&offsetof(custom_profile,adjustments)==4,
+ "five controls preserve the inline custom target/hash offsets");
+#endif
 typedef struct {uint32_t magic,version; m10v_library_state state;custom_profile profiles[M10V_SLOT_COUNT];
 #if M10V_PHOTO_RECIPE
  uint32_t adj_tone,box;
@@ -88,6 +100,13 @@ static preview_cache *preview_owner(void){
     return p->magic==PREVIEW_MAGIC?p:0;
 }
 static int refresh_profiles(preview_cache *p,const m10v_library_state *s,uint32_t version){
+#if M10V_PHOTO_RECIPE
+ adjust_record r;uint32_t fs=filesystem(),box=active_box();
+ int have=fs&&(adjust_read(fs,box,&r)||(box&&adjust_read(fs,0,&r)))&&
+     r.state.sequence==s->sequence&&r.state.crc==s->crc;
+ if(preview_owner()!=p||active_box()!=box||__atomic_load_n(&p->version,__ATOMIC_ACQUIRE)!=version)return 0;
+ for(uint32_t i=0;i<M10V_SLOT_COUNT;i++)p->profiles[i].adjustments=have?r.values[i]:0;
+#endif
 #if M10V_SD_LIBRARY
  uint8_t *record=0;
  int valid=1;
@@ -118,6 +137,12 @@ static int refresh_profiles(preview_cache *p,const m10v_library_state *s,uint32_
 static void publish_preview(preview_cache *p,const m10v_library_state *s){
     if(!p||!m10v_library_valid(s)||(s->reserved&510u))return;
     uint32_t v=__atomic_load_n(&p->version,__ATOMIC_ACQUIRE);
+#if M10V_PHOTO_RECIPE
+    /* Re-reading an unchanged journal must not make a live film unavailable
+     * while refresh_profiles performs synchronous filesystem work. */
+    if(v&&!(v&1u)&&p->box==active_box()&&p->state.sequence==s->sequence&&
+       p->state.crc==s->crc)return;
+#endif
     if((v&1u)||!__atomic_compare_exchange_n(&p->version,&v,v+1,0,__ATOMIC_ACQ_REL,__ATOMIC_RELAXED))return;
     if(!refresh_profiles(p,s,v+1))return;
     copy(&p->state,s);
@@ -371,7 +396,7 @@ static const char (*library_names(uint32_t box))[12]{(void)box;return state_name
 #endif
 static int read_library_pair(uint32_t,const char names[2][12],m10v_library_state *);
 
-static int store_guarded(void *context, const m10v_library_state *next,uint32_t remote) {
+static int store_guarded_extra(void *context, const m10v_library_state *next,uint32_t remote,int changed,uint32_t packed) {
 #if M10V_COMPANION_ENABLED
     uint32_t token=m10v_companion_ui_storage_enter(remote);if(!token)return -1;
 #else
@@ -385,7 +410,41 @@ static int store_guarded(void *context, const m10v_library_state *next,uint32_t 
     uint32_t box=active_box();
 #if M10V_PHOTO_RECIPE
     if(origin&&origin->box!=box&&__atomic_load_n(&origin->version,__ATOMIC_ACQUIRE))goto finish;
+    /* Adjustments/reset retain film and immutable-bank identities. Snapshot
+     * the validated cache before I/O, verify one new journal page, then
+     * publish only the changed word and state inside a bounded RAM section. */
+    uint32_t version=origin?__atomic_load_n(&origin->version,__ATOMIC_ACQUIRE):0;
+    int cached=changed>=0&&(uint32_t)changed<M10V_SLOT_COUNT&&version&&!(version&1u)&&
+        origin->state.sequence!=UINT32_MAX&&origin->state.sequence+1u==next->sequence;
+    for(uint32_t i=0;cached&&i<M10V_SLOT_COUNT;i++)
+        if(origin->state.slots[i].film!=next->slots[i].film||
+           origin->state.effects[i].reserved[0]!=next->effects[i].reserved[0])cached=0;
+    if(cached){
+        uint32_t prior_crc=origin->state.crc;
+        adjust_record record;record.magic=0x3141544du;record.version=2;copy(&record.state,next);
+        for(uint32_t i=0;i<M10V_SLOT_COUNT;i++)record.values[i]=origin->profiles[i].adjustments;
+        record.values[changed]=packed;
+        if(origin->version!=version||adjust_write(fs,box,&record)||
+           !m10v_companion_ui_storage_current(token)||preview_owner()!=origin||active_box()!=box)goto finish;
+        /* A transient roll preview may advance the cache version during SD
+         * I/O without changing persistent settings. Reacquire the even
+         * version and verify the original state before publishing. */
+        version=__atomic_load_n(&origin->version,__ATOMIC_ACQUIRE);
+        if((version&1u)||origin->state.sequence+1u!=next->sequence||origin->state.crc!=prior_crc||
+           !__atomic_compare_exchange_n(&origin->version,&version,version+1u,0,__ATOMIC_ACQ_REL,__ATOMIC_RELAXED))goto finish;
+        origin->profiles[changed].adjustments=packed;copy(&origin->state,next);
+#if M10V_ROLL_NATIVE_DEVICE
+        origin->roll_tone=0;
 #endif
+        __atomic_store_n(&origin->version,version+2u,__ATOMIC_RELEASE);
+        result=0;goto finish;
+    }
+#endif
+#if M10V_PHOTO_RECIPE
+    (void)readback;
+    if(adjust_store(fs,box,next,changed,packed))goto finish;
+#else
+    (void)changed;(void)packed;
     const char *name = library_names(box)[next->sequence & 1];
     for (uint32_t i = 0; i < sizeof(readback); ++i) ((uint8_t *)&readback)[i] = 0;
     if (!((write_fn)0x53825fa8u)(fs, name, sizeof(*next), next))goto finish;
@@ -396,6 +455,7 @@ static int store_guarded(void *context, const m10v_library_state *next,uint32_t 
         !m10v_library_valid(&readback)) goto finish;
     for (uint32_t i = 0; i < sizeof(readback); ++i)
         if (((const uint8_t *)&readback)[i] != ((const uint8_t *)next)[i]) goto finish;
+#endif
 #if M10V_COMPANION_ENABLED
     if(!m10v_companion_ui_storage_current(token))goto finish;
 #endif
@@ -414,7 +474,43 @@ finish:
 #endif
     return result;
 }
+static int store_guarded(void *context,const m10v_library_state *next,uint32_t remote){return store_guarded_extra(context,next,remote,-1,0);}
 static int store(void *context,const m10v_library_state *next){return store_guarded(context,next,0);}
+#if M10V_PHOTO_RECIPE
+static int adjust_reset_store(void *context,const m10v_library_state *next){
+ const uint32_t *c=context;return store_guarded_extra((void *)(uintptr_t)c[0],next,0,(int)c[1],0);
+}
+int m10v_camera_library_adjustments(const m10v_library_state *state,uint32_t slot,uint32_t *packed){
+ preview_cache *p=preview_owner();
+ if(!p||slot>=M10V_SLOT_COUNT||!ram(packed,4))return 0;
+ uint32_t v=__atomic_load_n(&p->version,__ATOMIC_ACQUIRE);
+ if(!v||(v&1u)||p->box!=active_box())return 0;
+ int same=p->state.sequence==state->sequence&&p->state.crc==state->crc;
+#if M10V_ROLL_NATIVE_DEVICE
+ if(!same&&(p->roll_tone!=m10v_slot_tone(slot)||state->sequence!=p->state.sequence+1u||state->crc!=p->roll_crc))return 0;
+#else
+ if(!same)return 0;
+#endif
+ uint32_t value=p->profiles[slot].adjustments;
+ if(!same&&(state->slots[slot].film!=p->state.slots[slot].film||
+    state->effects[slot].reserved[0]!=p->state.effects[slot].reserved[0]))value=0;
+ __atomic_thread_fence(__ATOMIC_ACQUIRE);
+ if(v!=p->version||!m10v_adjust_valid(value))return 0;
+ *packed=value;return 1;
+}
+int m10v_camera_library_adjust(m10v_library_state *state,uint32_t slot,uint32_t field,uint32_t value){
+ if(!ram(state,sizeof(*state))||!m10v_library_valid(state)||slot>=M10V_SLOT_COUNT||
+    !state->slots[slot].film||field>5||(field<5?value>8:!m10v_adjust_valid(value<<20)||value>0x7ffu)||state->sequence==UINT32_MAX)return M10V_LIBRARY_INVALID;
+ uint32_t packed;
+ if(!m10v_camera_library_adjustments(state,slot,&packed))return M10V_LIBRARY_INVALID;
+ packed=field==5?(packed&0xfffffu)|(value<<20):m10v_adjust_set(packed,field,value);
+ m10v_library_state next;copy(&next,state);next.sequence++;
+ next.crc=state_crc(&next,offsetof(m10v_library_state,crc));
+ uint32_t fs=filesystem();
+ if(!fs||store_guarded_extra((void *)(uintptr_t)fs,&next,0,(int)slot,packed))return M10V_LIBRARY_STORE_FAILED;
+ copy(state,&next);return M10V_LIBRARY_OK;
+}
+#endif
 #if M10V_COMPANION_ENABLED
 /* Remote observations never migrate, synthesize defaults or publish UI caches.
  * Keep the original local loader and its migration behavior unchanged. */
@@ -548,6 +644,12 @@ static int load_legacy_library(legacy_state *state) {
     return M10V_LIBRARY_OK;
 }
 static int read_library_pair(uint32_t fs,const char names[2][12],m10v_library_state *state){
+#if M10V_PHOTO_RECIPE
+ int box=names==state_names?0:-1;
+ for(uint32_t i=0;i<6;i++)if(names==dial_names[i])box=(int)i+1;
+ adjust_record record;
+ if(box>=0&&adjust_read(fs,(uint32_t)box,&record)){copy(state,&record.state);return 1;}
+#endif
  m10v_library_state candidates[2];int good[2]={0,0};
  for(uint32_t k=0;k<2;k++){for(uint32_t i=0;i<sizeof(*state);i++)((uint8_t *)&candidates[k])[i]=0;good[k]=((read_fn)0x53825648u)(fs,names[k],sizeof(*state),&candidates[k])&&m10v_library_valid(&candidates[k]);}
  if(!good[0]&&!good[1])return 0;
@@ -587,8 +689,9 @@ int m10v_camera_library_save_box(uint32_t box){
  next.sequence++;
  next.crc=state_crc(&next,offsetof(m10v_library_state,crc));
  if(active_box()!=source_box||!m10v_companion_ui_storage_current(token))goto finish;
- const char *name=dial_names[box-1][next.sequence&1u];
- if(!((write_fn)0x53825fa8u)(fs,name,sizeof(next),&next)||
+ adjust_record record;record.magic=0x3141544du;record.version=2;copy(&record.state,&next);
+ for(uint32_t i=0;i<M10V_SLOT_COUNT;i++)record.values[i]=p->profiles[i].adjustments;
+ if(adjust_write(fs,box,&record)||
     !m10v_companion_ui_storage_current(token)||
     !read_library_pair(fs,dial_names[box-1],&back))goto finish;
  for(uint32_t i=0;i<sizeof(next);i++)
@@ -724,7 +827,13 @@ int m10v_camera_library_grain(m10v_library_state *state,uint32_t slot,uint32_t s
 #endif
 int m10v_camera_library_reset(m10v_library_state *state,uint32_t slot){
     if(!ram(state,sizeof(*state)))return M10V_LIBRARY_INVALID;
-    uint32_t fs=filesystem();return fs?m10v_library_reset(state,slot,store,(void *)(uintptr_t)fs):M10V_LIBRARY_STORE_FAILED;
+    uint32_t fs=filesystem();
+#if M10V_PHOTO_RECIPE
+    uint32_t context[2]={fs,slot};
+    return fs?m10v_library_reset(state,slot,adjust_reset_store,context):M10V_LIBRARY_STORE_FAILED;
+#else
+    return fs?m10v_library_reset(state,slot,store,(void *)(uintptr_t)fs):M10V_LIBRARY_STORE_FAILED;
+#endif
 }
 
 int m10v_camera_library_remove(m10v_library_state *state,uint32_t slot){

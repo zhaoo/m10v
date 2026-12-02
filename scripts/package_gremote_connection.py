@@ -78,6 +78,12 @@ def _film_pack(folder,ident):
  need(audit.get('renderer_sha256')==ident['rendererHash'] and audit.get('sha256')==sha(film),'canonical film renderer identity differs')
  return film,audit
 
+def trusted_r9_growth(data):
+ # The download still has the original 70MiB cap. Only the exact released
+ # R9 artwork gets its measured growth above the old pinned R5 artwork.
+ need(len(data)==33097716 and sha(data)=='a5816de8e02ab154b6513ee61325b5ce48a0b61a38d332d27f588fc6869d69c7', 'untrusted R9 artwork cannot increase the unpacked budget')
+ return len(data)-22156132
+
 def package_connection(candidate_dir,out,*,include_films=True):
  candidate_dir,out=Path(candidate_dir),Path(out)
  if out.exists():raise FileExistsError(out)
@@ -102,15 +108,17 @@ def package_connection(candidate_dir,out,*,include_films=True):
    'evidence/service-receipt.json':(service/'service-receipt.json').read_bytes(),
   }
   if extensions:files['evidence/extensions-contract.json']=(ROOT/'contracts/extensions-v1.json').read_bytes()
+  menu_growth=0
   menu_artwork='native/gr3/m10v_menu_hub_view.inc' in native.get('sources',{})
   if menu_artwork:
    hub=native.get('menu_hub')
    need(hub,'menu artwork requires the owned menu controller')
-   version=hub.get('artwork_version',4)
+   version=9 if native.get('dng_filter',{}).get('pipeline_ready') is True else hub.get('artwork_version',4)
    assets={
       4:('MENU.M10','8b666e2ddfb276078ed09bf486591f3ca10ad91b67ea74c35f289266f63e0be0'),
       5:('MENU-R5.M10','02948b58fbf744212c81e1bb5fe7dae1dab2991c0313836f29a02c245174fe63'),
    }
+   assets[9]=('MENU-R9.M10','a5816de8e02ab154b6513ee61325b5ce48a0b61a38d332d27f588fc6869d69c7')
    need(type(version) is int and version in assets,'unknown menu artwork version')
    filename,digest=assets[version]
    artwork=candidate_dir/'MENU.M10'
@@ -118,8 +126,9 @@ def package_connection(candidate_dir,out,*,include_films=True):
    if published:artwork=ROOT/'web/gr3'/filename
    need(16+384*16<artwork.stat().st_size<32*1024*1024,'menu artwork size differs')
    data=artwork.read_bytes()
+   if version==9:menu_growth=trusted_r9_growth(data)
    if published:need(sha(data)==digest,'published menu artwork hash differs')
-   need(struct.unpack_from('<4sIII',data)==(f'MNU{version}'.encode(),version,384,len(data)),'menu artwork header differs')
+   need(struct.unpack_from('<4sIII',data)==(f'MNU{version}'.encode(),version,578 if version==9 else 384,len(data)),'menu artwork header differs')
    files['04_MENU/SD_ROOT/M10V/MENU.M10']=data
   film_audit=None
   if include_films:
@@ -131,7 +140,7 @@ def package_connection(candidate_dir,out,*,include_films=True):
   manifest={'schema':'m10v-gremote-connection-package/v1','model':'GR III','public_version':'2.10','status':'offline_verified_camera_unverified','camera_tested':False,'installation_allowed':False,'wireless_ready':False,'companion_identity':ident,'firmware_sha256':sha(firmware),'service_sha256':sha(elf),'pairing_policy':'camera-hotspot-per-boot','apk_included':False,'files':{name:{'sha256':sha(data),'bytes':len(data)} for name,data in files.items()}}
   files['manifest.json']=(json.dumps(manifest,ensure_ascii=False,indent=2)+'\n').encode()
   files['SHA256SUMS']=''.join(sha(data)+'  '+name+'\n' for name,data in sorted(files.items())).encode()
-  need(sum(map(len,files.values()))<=MAX_BYTES,'package exceeds 70 MiB unpacked size limit')
+  need(sum(map(len,files.values()))<=MAX_BYTES+menu_growth,'package exceeds bounded unpacked size limit')
   created=False
   try:
    # Exclusive private file creation; no partial ZIP survives an exception.

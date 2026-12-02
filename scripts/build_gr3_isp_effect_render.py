@@ -6,13 +6,31 @@ Nine leak pairs follow position(left/right/both), then spread(narrow/medium/wide
 Rainbow order is KOLOR/Pegasus, variant, Y/Cb/Cr, positive/negative.
 externals binds transfer_plan_format, transfer_execute and granulation_owned.
 """
-import hashlib,shutil,struct,subprocess,tempfile
+import hashlib,json,shutil,struct,subprocess,tempfile
 from pathlib import Path
 from scripts import build_gr3_border_wait_guard as guard
 ROOT=Path(__file__).resolve().parents[1]
 SOURCES=('native/gr3/m10v_isp_effects_render.c','native/gr3/m10v_isp_effects_render.h','scripts/build_gr3_isp_effect_render.py','native/gr3/m10v_isp_effect_transfer.h','native/gr3/m10v_isp_effect_transfer_runtime.h','native/gr3/m10v_isp_effects_shot.h','native/gr3/m10v_isp_effects_state.h','native/gr3/m10v_isp_effect_granulation.h','native/gr3/m10v_isp_effect_memory.h')
 EXTERNALS=('m10v_isp_effect_transfer_plan_format','m10v_isp_effect_transfer_execute','m10v_isp_effect_granulation_owned_rows','m10v_isp_effect_granulation_luma_rows')
 FIELDS=('base','bytes','width','height','stride')
+def _pinned_zero_alias(a,b):
+ # R22 only: byte-verified zero Y-negative field aliases an existing zero
+ # slice in the immutable left/narrow/vertical Cb field. The enclosing
+ # builder and independent auditor verify all85 hashes and the expanded
+ # canonical blob. No general partial overlap permission is introduced.
+ zero=dict(base=0x54bfc600,bytes=1536,width=32,height=16,stride=64)
+ parent=dict(base=0x54bfb000,bytes=49152,width=128,height=256,stride=128)
+ return (a==zero and b==parent) or (b==zero and a==parent)
+def _pinned_overlap_layout(textures):
+ # Only the complete byte-pinned R25 layout authorizes these shared immutable
+ # intervals. The final independent auditor reconstructs the canonical blob.
+ if not textures or textures[0]['base']!=0x54231040:return False
+ manifest=json.loads((ROOT/'native/gr3/isp-texture-overlap.json').read_text())
+ if manifest['base']!=0x54231040 or manifest['blob_sha256']!='d93119515fa279ea7768ca5e031de59d2972bcfeeec5fa18b77f09fb4f1e6946':
+  raise ValueError('immutable overlap identity differs')
+ expected=[dict(base=manifest['base']+a['offset'],bytes=a['length'],width=a['width'],
+                height=a['height'],stride=a['stride']) for a in manifest['assets']]
+ return textures==expected
 def _texture(t):
  if not isinstance(t,dict) or set(t)!=set(FIELDS) or any(type(t[k])is not int for k in FIELDS):raise ValueError('exact five-field texture descriptor required')
  a,n,w,h,s=(t[k] for k in FIELDS)
@@ -52,9 +70,10 @@ def _validated(base,bindings,externals):
    variants.append(components)
   rainbows.append(variants)
  all_t=[g]+[t for p in pairs+vertical for t in p]+[t for b in rainbows for v in b for c in v for t in c]
+ pinned_overlap=_pinned_overlap_layout(all_t)
  for i,t in enumerate(all_t):
   for q in all_t[:i]:
-   if t!=q and t['base']<q['base']+q['bytes'] and q['base']<t['base']+t['bytes']:raise ValueError('overlapping immutable texture bindings')
+   if t!=q and t['base']<q['base']+q['bytes'] and q['base']<t['base']+t['bytes'] and not (pinned_overlap or _pinned_zero_alias(t,q)):raise ValueError('overlapping immutable texture bindings')
  if not isinstance(externals,dict) or set(externals)!=set(EXTERNALS) or any(type(v)is not int or v&3 or not 0x540b6000<=v<0x55000000 for v in externals.values()) or len(set(externals.values()))!=4:raise ValueError('four distinct bound native exports required')
  if any(t['base']<=a<t['base']+t['bytes'] for a in externals.values() for t in all_t):raise ValueError('native export points into immutable texture bytes')
  return {'grain':g,'leaks':pairs,'leaks_vertical':vertical,'rainbows':rainbows},dict(externals)

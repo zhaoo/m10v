@@ -62,12 +62,12 @@ int m10v_debug_batch(const uint32_t *events,uint32_t count){
      * preview/capture/menu traffic and its filesystem transactions. */
 #if M10V_CONTROLS_TRACE_ONLY
     for(uint32_t i=0;i<count;i++)if((events[i*5]<360||events[i*5]>383)&&
-        (events[i*5]<400||events[i*5]>417))return 0;
+        (events[i*5]<400||events[i*5]>417)&&(events[i*5]<420||events[i*5]>439))return 0;
 #else
     for(uint32_t i=0;i<count;i++)if(events[i*5]!=198&&events[i*5]!=212&&
         (events[i*5]<230||events[i*5]>315)&&
         (events[i*5]<360||events[i*5]>383)&&
-        (events[i*5]<400||events[i*5]>417))return 0;
+        (events[i*5]<400||events[i*5]>417)&&(events[i*5]<420||events[i*5]>439))return 0;
 #endif
 #endif
     uint32_t channel=event_channel(events[0]),mask=1;

@@ -14,7 +14,7 @@ export function zoomPatches(runtime,m){
  need(lens&&z.camera_model===camera&&z.lens_base_mm===lens.base&&JSON.stringify(z.defaults)===JSON.stringify(lens.defaults),'lens contract differs');
  need(z?.schema==='m10v-gr3-zoom/v1'&&z.slots===2&&z.min_mm===lens.min&&z.max_mm===lens.max,'module contract missing');
  need(z.title_id===1024&&z.focal_first_id===1031,'resource allocation differs');
- need(z.aspect===(m.base>=0x540be000),'aspect fallback contract differs');
+ need(z.aspect===(m.base>=0x540bc000),'aspect fallback contract differs');
  need(Number.isInteger(z.base)&&Number.isInteger(z.bytes)&&z.bytes>0&&z.base>=m.base&&z.base+z.bytes<=m.base+runtime.length,'module bounds');
  const seed=z.seed;
  need(seed===null||(typeof seed?.id==='string'&&/^[0-9a-f]{16}$/.test(seed.id)&&seed.id!=='0000000000000000'&&Array.isArray(seed.slots)&&seed.slots.length===2&&seed.slots.every(mm=>Number.isInteger(mm)&&mm>=lens.min&&mm<=lens.max)),'invalid seed');

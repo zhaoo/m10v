@@ -83,6 +83,7 @@ class FinalMenuHub(unittest.TestCase):
             symbols["m10v_debug_log"]: 0,
             symbols["m10v_camera_library_load"]: 0,
             0x53828014: 0,
+            0x535847D8: 0,  # Config adapter sees no mounted card in UI-only cases.
             0x5320AD88: 0,  # No stock shooting model in the touch-only fixture.
             self.manifest["settings_menu"]["exports"]["m10v_settings_factory_original"]: OWNER,
         }

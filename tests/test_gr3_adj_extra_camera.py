@@ -351,13 +351,13 @@ process.stdout.write(decoded.subarray(at+16,at+16+decoded.readUInt32LE(at+12)));
             return self.execute(0x531a48f0 + int(name[-1]) * 0x14, RETURN, *args)
         return self.execute(self.symbols["m10v_adj_extra_camera_" + name], RETURN, *args)
 
-    def execute(self, entry, end, *args):
+    def execute(self, entry, end, *args, instruction_limit=120000):
         for reg, value in zip(REGS, (*args, 0, 0, 0, 0)):
             self.u.reg_write(reg, value)
         self.u.reg_write(UC_ARM_REG_SP, 0x550ff000)
         self.u.reg_write(UC_ARM_REG_LR, RETURN)
         try:
-            self.u.emu_start(entry, end, count=120000)
+            self.u.emu_start(entry, end, count=instruction_limit)
         except Exception as e:
             raise AssertionError(f"{entry:#x} at {self.u.reg_read(UC_ARM_REG_PC):#x}") from e
         self.assertEqual(self.u.reg_read(UC_ARM_REG_PC), end)

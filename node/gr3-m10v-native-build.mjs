@@ -9,6 +9,8 @@ import { inspectNativeSource as inspectOfficial } from './gr3-native-source.mjs'
 import { decodeFrameMap, sum32 } from './gr3-frames.mjs';
 import {settingsSources,settingsPatches,dialRecipePatches,checkSettings,abPatches,settingsOwnerBytes,adjExtraPatches} from './gr3-settings-menu.mjs';
 import {guidesPatches} from './gr3-guides.mjs';
+import {filmWbSources,filmWbPatches} from './gr3-film-wb.mjs';
+const dngFilterSources=['policy','store','camera'].flatMap(n=>['c','h'].map(ext=>'native/gr3/m10v_dng_filter_'+n+'.'+ext)).concat(...['plan','capture'].map(n=>['c','h'].map(e=>'native/gr3/m10v_dng_'+n+'.'+e)),'scripts/build_gr3_dng_capture.py','scripts/build_gr3_dng_menu_art.py','scripts/gr3_immutable_overlap.py','native/gr3/isp-texture-overlap.json');
 const rawDevelopmentSources=['scripts/build_gr3_raw_ingress.py','native/gr3/m10v_raw_ingress.c',
  'scripts/build_gr3_raw_menu.py','native/gr3/m10v_raw_menu.c'];
 const cameraExtensionSources=[...['m10v_guides.c','m10v_guides.h','m10v_guides_camera.c','m10v_guides_camera.h','m10v_guides_hooks.S','m10v_adj_extra.c','m10v_adj_extra.h','m10v_adj_extra_camera.c','m10v_adj_extra_camera.h'].map(n=>'native/gr3/'+n),'scripts/build_gr3_guides_hooks.py','node/gr3-guides.mjs'];
@@ -20,7 +22,7 @@ import {borderSources,borderPatches} from './gr3-border.mjs';
 import {halfPairIipSources,halfPairIipPatches} from './gr3-half-pair-iip.mjs';
 
 const LOAD = 0x53000000;
-const nativeBases = [0x540b6000, 0x540ba000, 0x540be000];
+const nativeBases = [0x540b6000, 0x540ba000, 0x540bc000, 0x540be000];
 const sha = value => createHash('sha256').update(value).digest('hex');
 const need = (condition, message) => { if (!condition) throw new Error(message); };
 const hooks = [
@@ -62,6 +64,7 @@ sources.push('native/gr3/m10v_file_trace.c','scripts/build_gr3_file_trace.py');
 const tornOverlaySources=['native/gr3/m10v_torn_overlay.c','native/gr3/m10v_torn_overlay.h','native/gr3/m10v_torn_bindings.c','scripts/build_gr3_torn_overlay.py'];
 const halfPairSources=[...halfPairIipSources,'native/gr3/m10v_half_pair.c','native/gr3/m10v_half_pair.h','native/gr3/m10v_half_pair_camera.c','native/gr3/m10v_half_pair_camera.h'];
 sources.push(...hdfSources);
+sources.push('native/gr3/m10v_film_adjustments.h','native/gr3/m10v_film_adjustments_camera.inc','native/gr3/m10v_film_adjustments_isp.inc','native/gr3/m10v_film_adjustments_isp.c');
 sources.push('node/gr3-sd-pre-oriented-stamp-contract.json');
 sources.push('native/gr3/m10v_film_identity.h','native/gr3/m10v_recorded_film.h','native/gr3/m10v_unknown_film.rgba','node/gr3-sd-pre-square-art-contract.json');
 sources.push('native/gr3/m10v_custom_isp.h','native/gr3/m10v_isp_frame_color.c','native/gr3/m10v_isp_frame_color.h','native/gr3/m10v_isp_recipe_color.c','native/gr3/m10v_isp_recipe_color.h','scripts/build_gr3_isp_recipe_color.py','scripts/build_gr3_isp_color_hook.py');
@@ -91,7 +94,7 @@ export const filmImprintSources=['scripts/build_gr3_film_imprints.py','scripts/r
 const menuHubSources=['native/gr3/m10v_menu_hub_view.inc','native/gr3/m10v_menu_detail_style.h','native/gr3/m10v_roll.h','native/gr3/m10v_roll_device.h'];
 const rollCaptureSources=['native/gr3/m10v_roll_capture.c','native/gr3/m10v_roll_capture.h',
  'native/gr3/m10v_roll_save.c','native/gr3/m10v_roll_save.h','native/gr3/m10v_roll_camera_capture.c','scripts/build_gr3_roll_capture.py'];
-export function nativeSourceFingerprint(){return sha(JSON.stringify(['scripts/gr3_target_relocations.py','node/gr3-native-source.mjs','scripts/build_gr3_film_slot_extension.py','native/gr3/m10v_tone_menu.c',...sources,...leicaSources,...sdSources,...textureSources,...saveChainSources,...nativeColorSources,...nativeGrainSources,...viewDeferredSources,...borderSources,...halfPairSources,...pureIspEffectSources,...filmImprintSources,...cameraExtensionSources,...rawDevelopmentSources,...tornOverlaySources,...menuHubSources,...rollCaptureSources,...companionLiveSources,'native/gr3/m10v_live_camera.c','native/companion/runtime.c'].map(name=>[name,sha(readFileSync(new URL('../'+name,import.meta.url)))])));}
+export function nativeSourceFingerprint(){return sha(JSON.stringify(['scripts/gr3_target_relocations.py','node/gr3-native-source.mjs','scripts/build_gr3_film_slot_extension.py','native/gr3/m10v_tone_menu.c',...filmWbSources,...dngFilterSources,...sources,...leicaSources,...sdSources,...textureSources,...saveChainSources,...nativeColorSources,...nativeGrainSources,...viewDeferredSources,...borderSources,...halfPairSources,...pureIspEffectSources,...filmImprintSources,...cameraExtensionSources,...rawDevelopmentSources,...tornOverlaySources,...menuHubSources,...rollCaptureSources,...companionLiveSources,'native/gr3/m10v_live_camera.c','native/companion/runtime.c'].map(name=>[name,sha(readFileSync(new URL('../'+name,import.meta.url)))])));}
 export function validateFilmImprintAssets(runtime,m){
  const p=m.pure_isp_effects,imprint=p?.imprint;if(imprint===undefined)return;
  const fail=(v,s)=>need(v,'pure ISP imprint: '+s),a=imprint.assets,manifest=a?.manifest;
@@ -122,36 +125,42 @@ export function pureIspEffectPatches(runtime,m){
  if(!p||p.enabled===false){need(!p?.patches?.length,'pure ISP disabled patches present');return [];}
  const fail=(v,s)=>need(v,'pure ISP: '+s);
  fail(p.enabled===true&&['gr3','gr3x'].includes(m.camera_model)&&m.film_library_enabled!==false&&m.hdf_enabled===true&&m.border?.enabled===true&&typeof m.capture_lifecycle?.snapshot?.live_color==='boolean','native dependencies differ');
- fail(p.scope==='per-film'&&p.recipe_bytes===(m.torn_overlay?.enabled?0x57f8:0x57d8)&&JSON.stringify(p.menu_resource_ids)===JSON.stringify(Array.from({length:23},(_,i)=>1163+i)),'recipe/FN identity differs');
+ fail(p.scope==='per-film'&&p.recipe_bytes===((m.torn_overlay?.enabled?0x57f8:0x57d8)+(m.dng_filter?.capture?0x600:0))&&JSON.stringify(p.menu_resource_ids)===JSON.stringify(Array.from({length:23},(_,i)=>1163+i)),'recipe/FN identity differs');
  fail(m.flags?.includes('-DM10V_PURE_ISP_EFFECTS=1')&&m.flags?.includes('-DM10V_ISP_EFFECTS_SHOT_OFFSET=0x5778'),'compile ownership differs');
  const b=p.runtime_assets,a=b?.manifest;
  validateFilmImprintAssets(runtime,m);
  const compact=m.leica_native===true;
+ const five=compact&&!!m.film_adjustments;
+ const overlap=!!m.dng_filter;
+ const overlapContract=overlap?JSON.parse(readFileSync(new URL('../native/gr3/isp-texture-overlap.json',import.meta.url))):null;
  const canonicalHash='fd542db7b7ec99fceb8e6bbc2f15578ca5076a0a3ddbed2463ecc8fbead23d23';
- const compactHash='4fdb5debedc498e683ec219293a645c58bd74fbfb73987c600898cbbf70e78ec';
- fail(Buffer.isBuffer(runtime)&&Number.isInteger(m.base)&&b?.base===(compact?0x54222a00:p.imprint?0x54220000:0x54400000)&&b.bytes===(compact?11269632:11280384)&&b.sha256===(compact?compactHash:canonicalHash),'asset identity differs');
+ const compactHash=overlap?'d93119515fa279ea7768ca5e031de59d2972bcfeeec5fa18b77f09fb4f1e6946':five?'f3ea03e2eb934f8a3d01e3955eb6b69d6155a607ae76b5525b9cbdacd3141efb':'4fdb5debedc498e683ec219293a645c58bd74fbfb73987c600898cbbf70e78ec';
+ fail(Buffer.isBuffer(runtime)&&Number.isInteger(m.base)&&b?.base===(overlap?0x54231040:five?0x54223000:compact?0x54222a00:p.imprint?0x54220000:0x54400000)&&b.bytes===(overlap?11210688:five?11268096:compact?11269632:11280384)&&b.sha256===(compact?compactHash:canonicalHash),'asset identity differs');
  fail(a?.resource_set==='runtime_modulation'&&a.blob_length===b.bytes&&a.blob_sha256===b.sha256&&a.source_sha256===sha(readFileSync(new URL('../scripts/build_gr3_isp_effect_textures.py',import.meta.url)))&&a.parameters?.height===2048&&a.parameters?.leak_height===128&&a.parameters?.leak_width===256&&a.parameters?.rainbow_height===16&&a.parameters?.rainbow_width===32&&a.parameters?.seed===20261031&&a.parameters?.width===3072,'asset generator parameters differ');
  const offset=b.base-m.base;
  fail(offset>=0&&offset+b.bytes<=runtime.length&&sha(runtime.subarray(offset,offset+b.bytes))===b.sha256,'asset payload hash differs');
  const names=['grain_nv12',...['','_vertical'].flatMap(orientation=>['left','right','both'].flatMap(position=>['narrow','medium','wide'].flatMap(spread=>['cb','cr'].map(channel=>`leak_${position}_${spread}_${channel}_field${orientation}_nv12`)))),...['kolor','pegasus'].flatMap(kind=>[0,1,2,3].flatMap(variant=>['y','cb','cr'].flatMap(component=>['pos','neg'].map(sign=>`rainbow_${kind}_${variant}_${component}_${sign}_nv12`))))];
  fail(Array.isArray(a.assets)&&a.assets.length===names.length,'asset inventory differs');
- let next=0,zeroOffset;
+ let next=0,zeroOffset=five?10327552:undefined;
  const canonical=createHash('sha256');
  for(let i=0;i<names.length;i++){
   const asset=a.assets[i],grain=i===0,rainbow=i>=37,vertical=!rainbow&&i>18,w=grain?3072:rainbow?32:vertical?128:256,h=grain?2048:rainbow?16:vertical?256:128,stride=rainbow?64:w,n=stride*h;
   const format=grain?'NV12':rainbow&&asset?.name.includes('_cr_')?'NV12_MODULATION_Y_CR':!rainbow&&i%2===0?'NV12_MODULATION_Y_CR':'NV12_MODULATION_Y_CB';
   const zero=compact&&rainbow&&names[i].endsWith('_y_neg_nv12');
   const alias=zero&&zeroOffset!==undefined;
-  const expectedOffset=alias?zeroOffset:next;
+  const expectedOffset=overlap?overlapContract.assets[i].offset:alias?zeroOffset:next;
+  fail(Number.isInteger(expectedOffset)&&expectedOffset>=0&&!(expectedOffset&63)&&expectedOffset+asset.length<=b.bytes,'asset interval differs');
   fail(asset?.name===names[i]&&asset.format===format&&asset.width===w&&asset.height===h&&asset.stride===stride&&asset.offset===expectedOffset&&asset.length===n*3/2,'asset layout differs');
   fail(asset.planes?.length===2&&asset.planes[0].length===n&&asset.planes[0].offset===0&&asset.planes[0].stride===stride&&asset.planes[1].length===n/2&&asset.planes[1].offset===n&&asset.planes[1].stride===stride,'asset plane layout differs');
   const bytes=runtime.subarray(offset+expectedOffset,offset+expectedOffset+asset.length);
   fail(asset.sha256===sha(bytes)&&(!zero||!bytes.some(value=>value!==0)),'asset hash differs');
   canonical.update(bytes);
   if(zero&&!alias)zeroOffset=next;
-  if(!alias)next+=asset.length;
+  if(overlap)next=Math.max(next,expectedOffset+asset.length);
+  else if(!alias)next+=asset.length;
  }
  fail(next===b.bytes&&canonical.digest('hex')===canonicalHash,'asset extent or canonical content differs');
+ if(overlap)fail(overlapContract.base===b.base&&overlapContract.blob_length===b.bytes&&overlapContract.blob_sha256===b.sha256&&a.packing?.schema==='m10v-immutable-overlap/v1'&&a.packing.alignment===64&&a.packing.source_saved_bytes===57408,'pinned overlap contract differs');
  const r=p.render;
  fail(r?.enabled===true&&r.cpu_pixel_access===false&&r.cpu_rng===false&&r.curve_profiles===12&&r.curve_coefficients===9216&&r.bindings?.rainbows?.length===2&&Number.isInteger(r.symbols?.m10v_render_rainbows),'rainbow renderer identity differs');
  const rainbowAssets=a.assets.slice(37),rainbowBindings=r.bindings.rainbows.flat(3);
@@ -247,6 +256,8 @@ function checkRuntime(runtime, manifest) {
     manifest.dependencies.length === 0 && !runtime.includes(Buffer.from('GRLIFE')), 'native runtime provenance differs');
   const expectedSources=[...new Set([...(manifest.appended_slots?['scripts/build_gr3_film_slot_extension.py','native/gr3/m10v_tone_menu.c']:[]),...sources,...leicaSources,...(manifest.raw_development?rawDevelopmentSources:[]),...(manifest.adj_extra?cameraExtensionSources:[]),...(manifest.sd_library?sdSources:[]),...(manifest.experimental_capture?.texture_neon?textureSources:[]),...(manifest.capture_lifecycle?.module_dispatch?saveChainSources:[]),...(manifest.experimental_capture?.native_color?nativeColorSources:[]),...(manifest.experimental_capture?.native_grain?nativeGrainSources:[]),...(manifest.capture_lifecycle?.view_deferred?viewDeferredSources:[]),...(manifest.border?.enabled?borderSources:[]),...(manifest.half_pair?.enabled?halfPairSources:[]),...(manifest.pure_isp_effects?.enabled?pureIspEffectSources:[]),...(manifest.pure_isp_effects?.imprint?filmImprintSources:[]),...(manifest.companion?companionNativeSources:[]),...(manifest.torn_overlay?.enabled?tornOverlaySources:[])])];
   if(manifest.roll_capture)expectedSources.push(...rollCaptureSources.filter(name=>!expectedSources.includes(name)));
+  if(manifest.per_film_white_balance)expectedSources.push(...filmWbSources);
+  if(manifest.dng_filter)expectedSources.push(...dngFilterSources);
   if(manifest.companion?.extensions?.features?.roll)expectedSources.push(...companionRollSources.filter(name=>!expectedSources.includes(name)));
   if(manifest.companion?.extensions?.features?.live)expectedSources.push(...companionLiveSources,'native/gr3/m10v_live_camera.c');
   rollCapturePatches(runtime,manifest);
@@ -255,7 +266,7 @@ function checkRuntime(runtime, manifest) {
   pureIspEffectPatches(runtime,manifest);
   if(manifest.half_pair?.enabled){
    const p=manifest.half_pair,h=p.handoff;
-   need(manifest.camera_model==='gr3'&&BASE>=0x540be000&&p.schema==='m10v-half-pair/v1'&&p.first_original_preserved===true&&p.camera_tested===false,'half-pair model/provenance differs');
+   need(manifest.camera_model==='gr3'&&BASE>=0x540bc000&&p.schema==='m10v-half-pair/v1'&&p.first_original_preserved===true&&p.camera_tested===false,'half-pair model/provenance differs');
    for(const n of ['plan','camera','init','reset','select','destroy','iip_ready','iip_copy','iip_compose']){const a=manifest.symbols['m10v_half_pair_'+n];need(Number.isInteger(a)&&!(a&3)&&a>=BASE&&a<BASE+runtime.length,'half-pair API missing: '+n);}
    need(h&&h.target===manifest.symbols.m10v_half_pair_camera&&h.callsite>=manifest.symbols.m10v_chain_capture&&h.callsite+4<=manifest.icons.table&&runtime.readUInt32LE(h.callsite-BASE)===branch(h.callsite,h.target,true),'half-pair JPEG handoff differs');
   }
@@ -354,7 +365,7 @@ function checkRuntime(runtime, manifest) {
       'native symbol outside module: '+name);
   }
   const focalIcons=manifest.zoom?.enabled===true&&manifest.sd_library;
-  const halfFrame=manifest.camera_model==='gr3'&&manifest.base>=0x540be000;
+  const halfFrame=manifest.camera_model==='gr3'&&manifest.base>=0x540bc000;
   const aspectFirst=focalIcons?855:782,iconCount=891+4*Number(leica),baseDescriptorCount=136+(focalIcons?1:0)+Number(!!manifest.hdf_adj)+Number(halfFrame);
   const descriptorCount=baseDescriptorCount+4*Number(leica);
 
@@ -532,7 +543,7 @@ function checkRuntime(runtime, manifest) {
   need(JSON.stringify(manifest.resources.texts.slice(threeFilmStart,threeFilmStart+3))===JSON.stringify(['SHD50','Revolog KOLOR','Pegasus']),'three-film captions differ');
   if(manifest.pure_isp_effects?.imprint)need(JSON.stringify(manifest.resources.texts.slice(428,432))===JSON.stringify(['暗角',manifest.menu_hub?'开关':'暗角开关',manifest.menu_hub?'强度':'暗角强度','开']),'vignette captions differ');
   if(leica)need(JSON.stringify(manifest.resources.texts.slice(440,legacyResourceCount))===JSON.stringify(['Leica Chrome','Leica Brass','Leica Teal','Leica Classic',...(shutdownAlbum?['关机图','原厂画面','图片 1','图片 2','图片 3','使用中']:[])]),'Leica or shutdown captions differ');
-  if(manifest.menu_hub)need(manifest.flags.includes('-DM10V_MENU_HUB=1')&&manifest.resources.texts.slice(legacyResourceCount,458).every(s=>s==='')&&
+  if(manifest.menu_hub)need(manifest.flags.includes('-DM10V_MENU_HUB=1')&&manifest.resources.texts.slice(legacyResourceCount,458).every((s,i)=>s===(manifest.per_film_white_balance&&i+legacyResourceCount===450?'白平衡偏移':''))&&
     JSON.stringify(manifest.resources.texts.slice(458))===JSON.stringify(['m10v','无法读取 SD 卡菜单资源','点这里返回','返回','保存','逐卷设置','颗粒尺寸',...Array.from({length:9},(_,i)=>String(i)),'取消'])&&
     manifest.resources.texts[991-786]==='滤镜快切',
     'menu hub captions differ');
@@ -565,29 +576,37 @@ detailInstructions.row_dispatch=[0xe92d500f,0xe1a02803,0xe1822004,0xe1a01005,0xe
  0x531b009c,0x531b00ac,0x531b00bc,0x531b00cc,0x531b00dc,0x531b00ec,0x531b00fc,0x531b010c,0x531b011c,0x531b012c,0x531b013c,0x531b014c,0x531b015c,0x531b016c,0x531b017c,0x531b018c,0x531b019c,0x531b0058];
 function checkDetail(runtime,manifest,raw) {
  const d=manifest.detail,base=manifest.base;
+ const five=!!manifest.film_adjustments;
+ const wb=!!manifest.per_film_white_balance;
  const grain=manifest.experimental_capture?.native_grain===true;
  const halo=manifest.universal_halation;
  const perFilm=manifest.pure_isp_effects?.enabled===true;
  const ids=[18,19,20,...(grain?[21]:[]),...(halo?[22]:[]),...(perFilm?[23,24,25,26]:[]),28,29];
  const fields=['Halation Gain','Halation Spread','Highlight Gate',...(grain?['Film Grain']:[]),...(halo?['Halation Mode']:[]),...(perFilm?['Light Leak','Light Leak Position','Light Leak Spread','Blur']:[]),'RED Exposure','Charmera Color'];
+ if(five){ids.push(30,31,32,33,34);fields.push('High/Low Key','Contrast','Saturation','Sharpness','Clarity');}
+ if(wb){ids.push(35);fields.push('White Balance Shift');}
  need(d?.schema==='m10v-gr3-native-detail/v2'&&d.backend==='m10v_camera_library_detail'&&d.native_grain===grain&&
   JSON.stringify(d.ids)===JSON.stringify(ids)&&JSON.stringify(d.fields)===JSON.stringify(fields),'native detail contract differs');
  const read=(a,n)=>{need(Number.isInteger(a)&&a%4===0&&a>=base&&a+n<=base+runtime.length,'native detail address outside module');return runtime.subarray(a-base,a-base+n);};
- const captions=read(d.captions,120);
+ const captions=read(d.captions,wb?144:five?140:120);
  const variants={halo:[18,19,20,...(grain?[21]:[])],common:grain?[21]:[],red:[...(grain?[21]:[]),28],charmera:[29],phoenix:[18,19,20,...(grain?[21]:[]),28],pixel:[]};
  if(halo)for(const name of ['common','red','charmera','pixel'])variants[name]=[22,18,19,20,...variants[name]];
  if(perFilm)for(const [name,rows] of Object.entries(variants))
   variants[name]=[...rows.filter(id=>id<21||id===22),21,23,24,25,26,...rows.filter(id=>id>=28)];
+ if(five){for(const name of Object.keys(variants))variants[name]=[30,31,32,33,34,...variants[name]];variants.mono=variants.common.filter(id=>id!==32);}
+ if(wb)for(const name of Object.keys(variants))variants[name].push(35);
  need(d.universal_halation===halo,'native detail capability differs');
  need(d.tables===d.variant_tables?.halo&&JSON.stringify(d.variant_ids)===JSON.stringify(variants),"native detail variants differ");
  const expectedIds=[862,863,864,827,halo?1137:828,913,913,913,913,913,933,manifest.sd_library?1013:948];
  if(perFilm){expectedIds[3]=1164;expectedIds.splice(5,4,1163,1167,1168,1165);}
  for(let i=0;i<expectedIds.length;i++)need(captions.readUInt16LE(72+i*4)===expectedIds[i]&&captions.readUInt16LE(74+i*4)===expectedIds[i],'native detail caption differs');
+ if(five)for(const [i,id]of[2,3,0,6,14].entries())need(captions.subarray(120+i*4,124+i*4).equals(captions.subarray(id*4,id*4+4)),'five-control stock caption differs');
+ if(wb)need(captions.readUInt32LE(140)===((1236<<16)|1236)&&manifest.resources.texts[1236-786]==='白平衡偏移','private WB caption differs');
  for(const name of ['m10v_detail_table','m10v_detail_control','m10v_camera_library_detail'])read(manifest.symbols[name],4);
  for(const [name,template] of Object.entries(detailInstructions)){
   const at=d.entries?.[name],code=read(at,template.length*4);
   for(let i=0;i<template.length;i++){
-   const instruction=template[i];let word=instruction;
+   const instruction=template[i];let word=five&&instruction===0xe35c000c?(wb?0xe35c0011:0xe35c0010):instruction;
    if(Array.isArray(instruction)){
     const [condition,link,target]=instruction,to=typeof target==='string'?(manifest.symbols[target]??(target==='slider1'?d.sliders[1]:target==='slider2'?d.sliders[2]:d[target])):target;
     word=((branch(at+i*4,to,link)&0x0fffffff)|(condition<<28))>>>0;
@@ -600,19 +619,19 @@ function checkDetail(runtime,manifest,raw) {
  if(raw){
   need(captions.subarray(0,72).equals(raw.subarray(0xb34bd8,0xb34c20)),'native detail stock captions differ');
   for(const [variant,ids] of Object.entries(variants)){
-   const table=read(d.variant_tables[variant],manifest.appended_slots?368:288),suffix=Buffer.from(ids.flatMap(id=>[0,id]));
-   for(let i=0;i<(manifest.appended_slots?46:36);i++){
+   const table=read(d.variant_tables[variant],five?8:manifest.appended_slots?368:288),suffix=Buffer.from(ids.flatMap(id=>[0,id]));
+   for(let i=0;i<(five?1:manifest.appended_slots?46:36);i++){
     const old=0xb3488c+(i%36)*8,p=raw.readUInt32LE(old),n=manifest.appended_slots?0:raw.readUInt32LE(old+4),fresh=table.readUInt32LE(i*8);
     need(table.readUInt32LE(i*8+4)===n+ids.length,'native detail count differs');
     const list=read(fresh,n*2+suffix.length);
     need(list.subarray(0,n*2).equals(raw.subarray(p-LOAD,p-LOAD+n*2))&&list.subarray(n*2).equals(suffix),'native detail list differs');
    }
   }
-  const maxima=[8,8,8,3,2,3,4,2,3,1,2,3,3],dispatch=read(d.slider_dispatch,(ids.length*2+1)*4);
+  const maxima=[8,8,8,3,2,3,4,2,3,1,2,3,8,8,8,8,8],dispatch=read(d.slider_dispatch,(ids.length*2+1)*4);
   for(let i=0;i<ids.length;i++){
    const id=ids[i];
    need(dispatch.readUInt32LE(i*8)===(0xe35c0000|id)>>>0,'native detail slider selector differs');
-   need(dispatch.readUInt32LE(i*8+4)===(branch(d.slider_dispatch+i*8+4,(id===29?d.charmera_colors.slider:id===28?d.entries.exposure_dispatch:d.sliders[maxima[id-18]]))&0x0fffffff),'native detail slider target differs');
+   need(dispatch.readUInt32LE(i*8+4)===(branch(d.slider_dispatch+i*8+4,(id===35?d.entries.white_balance:id===29?d.charmera_colors.slider:id===28?d.entries.exposure_dispatch:d.sliders[maxima[id-18]]))&0x0fffffff),'native detail slider target differs');
   }
   need(dispatch.readUInt32LE(ids.length*8)===branch(d.slider_dispatch+ids.length*8,d.sliders[8]),'native detail slider fallback differs');
   need(JSON.stringify(d.charmera_colors?.names)==='["RED","YELLOW","BLUE","GRAY"]'&&JSON.stringify(d.charmera_colors.value_icons)===JSON.stringify([0,1,2,3].map(i=>(manifest.sd_library?756:750)+i))&&d.charmera_colors.scale_icon===(manifest.sd_library?760:754),'native Charmera enum differs');
@@ -678,17 +697,17 @@ function ispBasePatches(manifest,runtime) {
   patches.push({address:0x536de130,expected:0xe5d4300b,replacement:branch(0x536de130,at),name:'Live candidate gamma refresh'});
   at+=refresh.length*4;
   need(m.entries.live_ctor===at,'Live tuning constructor entry differs');
-  [0xe3a03000,0xe5843210,0xe89da818].forEach((w,i)=>need(runtime.readUInt32LE(at-base+i*4)===w,'Live tuning constructor ABI differs'));
+  [0xe3a03000,0xe5843210,0xe5843214,0xe89da818].forEach((w,i)=>need(runtime.readUInt32LE(at-base+i*4)===w,'Live tuning constructor ABI differs'));
   patches.push({address:0x536de408,expected:0xe89da818,replacement:branch(0x536de408,at),name:'Live tuning candidate initialization'});
   patches.push({address:0x536f032c,expected:0xe3a00e21,replacement:0xe3000218,name:'Live tuning candidate allocation'});
-  at+=12;
+  at+=16;
  }
  need(at-m.base===m.bytes,'native ISP size differs');
  return patches;
 }
 function lifecyclePatches(manifest,runtime){
  const m=manifest.capture_lifecycle;if(!m)return [];
- const extendedRecipeBytes=manifest.torn_overlay?.enabled?0x57f8:manifest.pure_isp_effects?.enabled?0x57d8:0x5778;
+ const extendedRecipeBytes=(manifest.torn_overlay?.enabled?0x57f8:manifest.pure_isp_effects?.enabled?0x57d8:0x5778)+(manifest.dng_filter?.capture?0x600:0);
  const inRuntime=a=>Number.isInteger(a)&&!(a&3)&&a>=manifest.base&&a<manifest.base+manifest.code_bytes;
  need((manifest.debug_mode===true||manifest.experimental_capture?.native_color===true)&&m.owner?.schema===2&&m.owner.storage?.recipe_bytes===0x4778&&m.owner.storage?.extended_recipe_bytes===extendedRecipeBytes&&m.owner.storage?.trace_offset===0x4778&&m.owner.storage?.color_offset===0x4a08&&m.owner.storage?.stamp_offset===0x5140&&m.owner.storage?.stamp_bytes===16&&m.owner.storage?.custom_isp_offset===0x5150&&m.owner.storage?.custom_isp_bytes===1576&&m.buffer_policy_changed===false,'invalid recipe lifetime contract');
  const calls=[[0x53523e0c,0x5351091c,'m10v_save_trace_recipe_alloc'],
@@ -713,6 +732,19 @@ function lifecyclePatches(manifest,runtime){
   expected.push({address,expected:branch(address,original,true),replacement:branch(address,target,true),name});
  }
  }else need(manifest.experimental_capture?.native_color===true,'file trace absent without native pipeline');
+ if(manifest.dng_filter?.capture){
+  const d=manifest.dng_filter.capture, ex=manifest.symbols;
+  need(m.dng_capture===d || JSON.stringify(m.dng_capture)===JSON.stringify(d),'DNG capture manifest differs');
+  need(d.schema==='m10v-dng-native-capture/v1'&&d.patches?.length===7&&d.resource===8&&d.workspace_bytes===0x52840&&d.recipe_offset===(manifest.torn_overlay?.enabled?0x57f8:0x57d8)&&d.recipe_bytes===0x600&&d.producer_filesystem_calls===0&&d.isp_filesystem_calls===0&&d.codec_diagnostic_batches_max===1&&d.capture_data_heap_allocations===0&&d.cpu_color_processing===false,'DNG ownership contract differs');
+  const specs=[[0x5352125c,0xe1a0c00d],[0x53d0fd10,0x5350d47c],[0x53504970,0xe51b2030],[0x5350c2e0,0xe589e134],...[0x5350c2f8,0x5350c314,0x5350c330].map(a=>[a,branch(a,0x5350afec,true)])];
+  specs.forEach(([address,word],i)=>{
+   const q=d.patches[i];need(q.address===address&&inRuntime(q.entry),'DNG hook outside code');
+   const replacement=i===1?ex.m10v_dng_capture_resource_size:branch(address,q.entry,i>=4);
+   need(q.expected_hex===Buffer.from(Uint32Array.of(word>>>0).buffer).toString('hex')&&q.replacement_hex===Buffer.from(Uint32Array.of(replacement>>>0).buffer).toString('hex'),'DNG hook identity differs');
+   if(i>=4)need(runtime.readUInt32LE(q.entry-manifest.base)===branch(q.entry,ex.m10v_dng_capture_select),'DNG selector must preserve original LR');
+   expected.push({address,expected:word,replacement,name:'DNG native capture '+i});
+  });
+ }
  if(m.module_dispatch){
   need(m.module_dispatch.patches?.length===3&&m.raw_lifetime_attestation===true,'invalid module/raw lifetime contract');
   for(const [address,word,name,link]of [[0x53505d78,0xe12fff39,'m10v_module_trace_pre',true],[0x53505d7c,0xe51b7034,'m10v_module_trace_post',false],[0x53505dbc,0xe5950010,'m10v_module_trace_sink',false]]){
@@ -729,11 +761,24 @@ function lifecyclePatches(manifest,runtime){
     JSON.stringify(o.normalized_directions)==='[0,1,2,3]'&&JSON.stringify(o.exif_mapping)==='[1,8,3,6]'&&o.unknown_direction===0&&
     o.freeze==='first original processing-task producer before enqueue'&&o.live_direction_reads===0&&o.stamp_offset===0x5140&&o.stamp_bytes===16&&o.extended_recipe_bytes===extendedRecipeBytes&&o.exif_table===0x53d30190&&
     JSON.stringify(o.guard_words)===JSON.stringify({'0x53491528':'0xe5d000c8','0x53491530':'0xe5c010c8','0x534322f0':'0xe2524000','0x53432360':'0xe5c41946','0x535f63d0':'0xe28320c8','0x535f63d4':'0xe5842014','0x535f67ac':'0xe5923014','0x535f67b0':'0xe5d33000'}),'invalid per-exposure stamp orientation contract');
-  need((m.snapshot.observer===true||(manifest.experimental_capture?.native_color===true&&m.snapshot.native_color===true&&m.snapshot.observer===false))&&m.snapshot.snapshot_ingress_installed===true&&m.snapshot.isp_filesystem_calls===0&&m.snapshot.color_bytes===1796&&m.snapshot.patches?.length===2+(m.snapshot.shared_hdf?2:0)+(m.snapshot.live_color?1:0),'invalid frame snapshot contract');
+  need((m.snapshot.observer===true||(manifest.experimental_capture?.native_color===true&&m.snapshot.native_color===true&&m.snapshot.observer===false))&&m.snapshot.snapshot_ingress_installed===true&&m.snapshot.isp_filesystem_calls===0&&m.snapshot.color_bytes===1796&&m.snapshot.patches?.length===2+(m.snapshot.shared_hdf?2:0)+(m.snapshot.live_color?1:0)+2*Number(!!manifest.film_adjustments),'invalid frame snapshot contract');
   need(m.snapshot.producer_sites?.length===1&&m.snapshot.producer_sites[0]===0x5351ea9c&&m.snapshot.filesystem_calls===0,'snapshot must freeze at processing-task submission without storage');
   for(const [i,address,word,link]of [[0,0x53501d68,0xe12fff33,true],[1,0x5351ea9c,0xe1a0c00d,false],...(m.snapshot.shared_hdf?[[2,0x5351aed4,0xe59420f0,false],[3,0x5351b068,0xe59420f0,false]]:[])]){
    const row=m.snapshot.patches[i];need(row.address===address&&inRuntime(row.entry),'invalid snapshot hook');
    expected.push({address,expected:word,replacement:branch(address,row.entry,link),name:'per-frame snapshot '+address.toString(16)});
+  }
+  if(manifest.film_adjustments){
+   const row=m.snapshot.patches[2+(m.snapshot.shared_hdf?2:0)],a=row.entry,h=m.snapshot.exports.m10v_isp_frame_adjust_parameters;
+   const c=m.snapshot.film_adjustment_component;
+   need(row.address===0x536db9d4&&inRuntime(a)&&inRuntime(h)&&c?.base===m.snapshot.base&&c.bytes>0&&c.bytes<=4096&&c.budget===4096&&h>=c.base&&h<c.base+c.bytes&&c.core_base===c.base+c.bytes&&c.core_budget===67584,'five-control component ownership differs');
+   const words=[0xe92d500f,0xe10fc000,0xe92d5000,0xe1a01003,branch(a+16,h,true),0xe8bd5000,0xe128f00c,0xe8bd500f,0xe8bd87f0];
+   words.forEach((w,i)=>need(runtime.readUInt32LE(a-manifest.base+i*4)===(w>>>0),'five-control decoder wrapper differs'));
+   expected.push({address:0x536db9d4,expected:0xe8bd87f0,replacement:branch(0x536db9d4,a),name:'five native film parameters'});
+   const wb=m.snapshot.patches[3+(m.snapshot.shared_hdf?2:0)],w=wb.entry,helper=m.snapshot.exports.m10v_isp_frame_adjust_white_balance;
+   need(wb.address===0x5370074c&&inRuntime(w)&&helper>=c.base&&helper<c.base+c.bytes,'native WB pre-gain owner differs');
+   const shim=[0xe92d5fff,0xe10fc000,0xe92d5000,0xe1a00001,branch(w+16,helper,true),0xe8bd5000,0xe128f00c,0xe8bd5fff,0xe1a0c00d,branch(w+36,0x53700750)];
+   shim.forEach((word,i)=>need(runtime.readUInt32LE(w-manifest.base+i*4)===(word>>>0),'native WB pre-gain shim differs'));
+   expected.push({address:0x5370074c,expected:0xe1a0c00d,replacement:branch(0x5370074c,w),name:'per-exposure WB before native gain'});
   }
   const at=m.snapshot.patches[1].entry,helper=m.snapshot.exports.m10v_isp_frame_recipe_producer;
   need(inRuntime(helper),'snapshot submission helper outside runtime');
@@ -913,7 +958,7 @@ function appendedSlotPatches(runtime,manifest,raw) {
   check('writer',[0xe92d401f,0xe1a00002,[code],0xe3500000,0x0a000005,0xe1a02000,0xe59d0004,0xe3a01000,0xe28dd010,0xe8bd4010,[0x535d02c8,false],0xe8bd401f,[0x535c780c,false]]);
   check('copy',[0xe92d401f,[clear],0xe8bd401f,[0x5313fd80,false]]);
   const recipe=m.photo_recipe,recipeWriter=manifest.symbols.m10v_isp_frame_photo_recipe_write;
-  const extra=[{address:0x53523984,expected:0xe3043270,replacement:movw(3,recipeWriter?0x4330:0x4280)},...[['pool_init',0x535239e4,branch(0x535239e4,0x5355e87c,true)],['checkout',0x53523e00,0xe5c12024],['return',0x53523a68,0xe5c32024]].map(([name,address,expected])=>({address,expected,replacement:branch(address,h[name])})),{address:0x53510830,expected:branch(0x53510830,0x5313fd80,true),replacement:branch(0x53510830,h.copy,true)},...[0x53608080,0x5361c0cc].map(address=>({address,expected:branch(address,0x535c780c,true),replacement:branch(address,h.writer,true)}))];
+  const extra=[{address:0x53523984,expected:0xe3043270,replacement:movw(3,manifest.film_adjustments?0x4340:recipeWriter?0x4330:0x4280)},...[['pool_init',0x535239e4,branch(0x535239e4,0x5355e87c,true)],['checkout',0x53523e00,0xe5c12024],['return',0x53523a68,0xe5c32024]].map(([name,address,expected])=>({address,expected,replacement:branch(address,h[name])})),{address:0x53510830,expected:branch(0x53510830,0x5313fd80,true),replacement:branch(0x53510830,h.copy,true)},...[0x53608080,0x5361c0cc].map(address=>({address,expected:branch(address,0x535c780c,true),replacement:branch(address,h.writer,true)}))];
   if(recipeWriter){
    const insert=manifest.symbols.m10v_isp_frame_photo_recipe_insert;
    const rollInsert=manifest.symbols.m10v_roll_camera_insert_tag,rollWrite=manifest.symbols.m10v_roll_camera_write_tag;
@@ -1105,7 +1150,7 @@ function patchList(manifest,runtime) {
   need(rawEnabled===!!manifest.raw_development?.ingress&&rawEnabled===!!manifest.raw_development?.menu,'RAW development partial build');
   const ingress=rawIngressPatches(runtime,manifest);
   const appended=appendedSlotPatches(runtime,manifest).filter(p=>!ingress.some(raw=>p.address===raw.address));
-  return [...purePatches,...guidesPatches(runtime,manifest),...adjExtraPatches(runtime,manifest),...(manifest.half_pair?.enabled?[{address:0x531b6be4,expected:0xea026e6e,replacement:branch(0x531b6be4,manifest.symbols.m10v_half_pair_select),name:'Half pair explicit menu cancellation'}]:[]),...borderPatches(runtime,manifest),...halfPairIipPatches(runtime,manifest),...zoomPatches(runtime,manifest),...appended,...rollCapturePatches(runtime,manifest),...dialRecipePatches(manifest),...ingress,...rawMenuPatches(runtime,manifest),...abHooks,...hdfPatches(runtime,manifest),...hdfAdjPatches(runtime,manifest),...lifecyclePatches(manifest,runtime),...ispBasePatches(manifest,runtime),...(manifest.hdf_menu?hdfMenuPatches(runtime,manifest):settingsPatches(manifest)),...detailPatches,...iconPatches,...hooks.map(([address,expected,name,link])=>({address, expected,
+  return [...filmWbPatches(runtime,manifest),...purePatches,...guidesPatches(runtime,manifest),...adjExtraPatches(runtime,manifest),...(manifest.half_pair?.enabled?[{address:0x531b6be4,expected:0xea026e6e,replacement:branch(0x531b6be4,manifest.symbols.m10v_half_pair_select),name:'Half pair explicit menu cancellation'}]:[]),...borderPatches(runtime,manifest),...halfPairIipPatches(runtime,manifest),...zoomPatches(runtime,manifest),...appended,...rollCapturePatches(runtime,manifest),...dialRecipePatches(manifest),...ingress,...rawMenuPatches(runtime,manifest),...abHooks,...hdfPatches(runtime,manifest),...hdfAdjPatches(runtime,manifest),...lifecyclePatches(manifest,runtime),...ispBasePatches(manifest,runtime),...(manifest.hdf_menu?hdfMenuPatches(runtime,manifest):settingsPatches(manifest)),...detailPatches,...iconPatches,...hooks.map(([address,expected,name,link])=>({address, expected,
     replacement:branch(address,manifest.symbols[name],link),name})),
     {address:0x533966d4,expected:0xe3003311,replacement:movw(3,manifest.resources.last_id),name:'resource maximum primary'},
     {address:0x533970ec,expected:0xe3003311,replacement:movw(3,manifest.resources.last_id),name:'resource maximum secondary'},

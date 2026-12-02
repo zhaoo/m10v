@@ -9,6 +9,10 @@
 #endif
 #endif
 #include "m10v_debug.h"
+#if M10V_PHOTO_RECIPE && M10V_MENU_HUB
+#include "m10v_film_wb.h"
+#include "m10v_dng_filter_camera.h"
+#endif
 #include "m10v_sd_library.h"
 #include "m10v_film_card.h"
 #include "m10v_film_directory.h"
@@ -184,7 +188,9 @@ uint32_t m10v_settings_controller_shutdown_render(uint32_t display,uint32_t requ
 }
 #endif
 uint32_t m10v_settings_controller_owner_size(void){
-#if M10V_MENU_HUB
+#if M10V_PHOTO_RECIPE && M10V_MENU_HUB
+ return M10V_DNG_FILTER_OWNER_OFFSET+M10V_DNG_FILTER_OWNER_BYTES;
+#elif M10V_MENU_HUB
  return M10V_SETTINGS_HUB_BYTES;
 #elif M10V_ADJ_EXTRA_CAMERA || M10V_GUIDES_CAMERA
 #if M10V_TORN_ENABLED
@@ -205,7 +211,7 @@ uint32_t m10v_settings_controller_owner_size(void){
 extern uint32_t m10v_zoom_live_slot(void);
 extern int m10v_zoom_camera_snapshot(m10v_zoom_state *);
 #include "m10v_roll_device.h"
-enum { HUB_PAGE=12,HUB_HALF=5,HUB_ROLL_DISPLAY=6,HUB_ROLL_SETTINGS=7,HUB_LIVE=8,HUB_ROLL_CARD=5 };
+enum { HUB_PAGE=12,HUB_HALF=5,HUB_ROLL_DISPLAY=6,HUB_ROLL_SETTINGS=7,HUB_LIVE=8,HUB_DNG=9,HUB_ROLL_CARD=5 };
 enum {
  ROLL_LIMIT_24=0,ROLL_LIMIT_36,ROLL_ASPECT,ROLL_CATALOG,ROLL_NEGATIVE,
  ROLL_CLOSE,ROLL_PAUSE,ROLL_PRIMARY,ROLL_OPTIONS
@@ -224,7 +230,15 @@ static m10v_settings_controller *roll_catalog_parent(m10v_settings_controller *p
 }
 static const uint8_t roll_ratio[]={0,2,5,4};
 static int hub_extended(const m10v_settings_controller *p){
- return m10v_settings_view_hub_artwork(&p->view)==8;
+ uint32_t version=m10v_settings_view_hub_artwork(&p->view);
+ return version==8||version==9;
+}
+static int hub_dng(const m10v_settings_controller *p){
+#if M10V_PHOTO_RECIPE
+ return m10v_settings_view_hub_artwork(&p->view)==9;
+#else
+ (void)p;return 0;
+#endif
 }
 static int hub_inside(hub_box b,uint32_t x,uint32_t y){
  return x>=b.x0&&x<b.x1&&y>=b.y0&&y<b.y1;
@@ -296,10 +310,11 @@ static uint32_t hub_mask(const m10v_settings_controller *p){
  if(p->state.screen==1)return 0x2fu|(M10V_TORN_ENABLED?16u:0u)|
   (m10v_settings_controller_ab_available()?64u:0u)|(hub_extended(p)?128u:0u);
  if(p->state.screen==2){
+  uint32_t dng=hub_dng(p)?64u:0u;
 #if M10V_SHUTDOWN_ALBUM
-  if(shutdown_count())return 63;
+  if(shutdown_count())return 63u|dng;
 #endif
-  return 61;
+  return 61u|dng;
  }
  return 0;
 }
@@ -377,6 +392,16 @@ static void hub_draw(m10v_settings_controller *p){
   }
   number=m10v_guides_camera_mode();
   if(number&&number<=5)paint.patch[4]=start+49+number;
+#if M10V_PHOTO_RECIPE
+  if(hub_dng(p)&&m10v_dng_filter_camera_value())paint.patch[5]=paint.frame==8?509:510;
+ }else if(s->screen==HUB_DNG){
+  paint.frame=13+m10v_dng_filter_camera_value();
+  paint.patch[0]=507;paint.patch[1]=508;paint.patch[2]=511;
+  if(s->slot){
+   int status=m10v_dng_filter_camera_status();
+   paint.save_error=300u+(status<0?(uint32_t)-status:1u);
+  }
+#endif
 #if M10V_LIVE_NATIVE_DEVICE
  }else if(s->screen==HUB_LIVE){
   paint.frame=13;
@@ -515,6 +540,13 @@ static void hub_activate(m10v_settings_controller *p,uint32_t item){
      p->state.focus=mode<0?0:(uint32_t)mode;
      p->state.slot=0;
 #endif
+    }else if(pane==2&&i==6&&hub_dng(p)){
+#if M10V_PHOTO_RECIPE
+     p->state.group=p->state.focus;
+     p->state.screen=HUB_DNG;p->state.value=1;
+     int result=m10v_dng_filter_camera_refresh((uint32_t)(uintptr_t)p-M10V_SETTINGS_HUB_OFFSET);
+     p->state.focus=m10v_dng_filter_camera_value();p->state.slot=result?1u:0u;
+#endif
     }else if(i<7)route=routes[pane-1][i];
     break;
    }
@@ -528,6 +560,21 @@ static void hub_activate(m10v_settings_controller *p,uint32_t item){
 static uint32_t hub_key(m10v_settings_controller *p,uint32_t key){
  m10v_settings *s=&p->state;
  if(s->screen==HUB_ROLL_DISPLAY||s->screen==HUB_ROLL_SETTINGS)return hub_roll_key(p,key);
+#if M10V_PHOTO_RECIPE
+ if(s->screen==HUB_DNG&&!s->error){
+  if(key==M10V_KEY_OK){
+   int result=m10v_dng_filter_camera_status();
+   if(result<0)result=m10v_dng_filter_camera_refresh((uint32_t)(uintptr_t)p-M10V_SETTINGS_HUB_OFFSET);
+   if(!result)result=m10v_dng_filter_camera_save(s->focus);
+   if(result){s->slot=1;hub_draw(p);return 1;}
+  }
+  if(key==M10V_KEY_BACK||key==M10V_KEY_OK){
+   s->screen=2;s->focus=s->group;s->slot=0;
+  }else if(key==M10V_KEY_UP||key==M10V_KEY_LEFT){s->focus=0;s->slot=0;}
+  else if(key==M10V_KEY_DOWN||key==M10V_KEY_RIGHT){s->focus=1;s->slot=0;}
+  hub_draw(p);return 1;
+ }
+#endif
 #if M10V_LIVE_NATIVE_DEVICE
  if(s->screen==HUB_LIVE&&!s->error){
   if(key==M10V_KEY_OK&&!m10v_live_device_set_mode(s->focus)){
@@ -589,6 +636,10 @@ static uint32_t hub_key(m10v_settings_controller *p,uint32_t key){
 #endif
 uint32_t m10v_settings_controller_top_ctor(uint32_t owner){
  ((fn1)0x5319aa68u)(owner);
+#if M10V_PHOTO_RECIPE && M10V_MENU_HUB
+ m10v_wb_init(owner);
+ m10v_dng_filter_camera_init(owner);
+#endif
  for(uint32_t i=0;i<2;i++){
   m10v_settings_controller *p=page(owner,i);uint8_t *b=(uint8_t *)p;
   for(uint32_t n=0;n<sizeof(*p);n++)b[n]=0;
@@ -632,6 +683,9 @@ uint32_t m10v_settings_controller_destroy(m10v_settings_controller *p){
  return (uint32_t)(uintptr_t)p;
 }
 uint32_t m10v_settings_controller_top_dtor(uint32_t owner){
+#if M10V_PHOTO_RECIPE && M10V_MENU_HUB
+ m10v_wb_dispose(owner);
+#endif
 #if M10V_TORN_ENABLED
  m10v_torn_destroy(owner);
 #endif
@@ -661,6 +715,9 @@ uint32_t m10v_settings_controller_top_dtor(uint32_t owner){
  return m10v_settings_top_dtor_original(owner);
 }
 uint32_t m10v_settings_controller_factory(uint32_t factory,uint32_t route){
+#if M10V_PHOTO_RECIPE && M10V_MENU_HUB
+ if(route==M10V_WB_ROUTE)return m10v_wb_factory();
+#endif
 #if M10V_MENU_HUB
  if(route==M10V_SETTINGS_HUB_ROUTE){
   uint32_t owner=m10v_settings_factory_original(factory,0x0200004au);
@@ -1073,7 +1130,7 @@ static uint32_t hub_touch(m10v_settings_controller *p,uint32_t payload){
     break;
    }
   }
- }else if(pane==HUB_HALF||pane==HUB_LIVE){
+ }else if(pane==HUB_HALF||pane==HUB_LIVE||pane==HUB_DNG){
   if(x>=34&&x<686&&y>=86&&y<(pane==HUB_LIVE?245u:192u)){p->state.focus=(y-86)/53;p->state.slot=0;hub_draw(p);}
   else if(y>=419&&y<464){
    if(x>=460&&x<568)return hub_key(p,M10V_KEY_BACK);
@@ -1313,6 +1370,9 @@ uint32_t m10v_settings_controller_key(m10v_settings_controller *p,uint32_t event
 /* Scoped to the original key dispatch call site, never the global route getter. */
 uint32_t m10v_settings_controller_key_route(uint32_t model){
  uint32_t route=((fn1)0x53228c4cu)(model);
+#if M10V_PHOTO_RECIPE && M10V_MENU_HUB
+ if(route==M10V_WB_ROUTE)return 0x02000052u;
+#endif
 #if M10V_MENU_HUB
  if(route==M10V_SETTINGS_HUB_ROUTE)return 0x0200004au;
 #endif

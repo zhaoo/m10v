@@ -1,0 +1,2090 @@
+{
+  "assets": [
+    {
+      "crc32": "1d0b1605",
+      "format": "NV12",
+      "height": 2048,
+      "length": 9437184,
+      "name": "grain_nv12",
+      "offset": 0,
+      "planes": [
+        {
+          "length": 6291456,
+          "offset": 0,
+          "stride": 3072
+        },
+        {
+          "length": 3145728,
+          "offset": 6291456,
+          "stride": 3072
+        }
+      ],
+      "sha256": "1d75337255822313490c155356dc138b994547aa296dccabc21283817507f319",
+      "stride": 3072,
+      "width": 3072
+    },
+    {
+      "crc32": "695a3648",
+      "format": "NV12_MODULATION_Y_CB",
+      "height": 128,
+      "length": 49152,
+      "name": "leak_left_narrow_cb_field_nv12",
+      "offset": 9437184,
+      "planes": [
+        {
+          "length": 32768,
+          "offset": 0,
+          "stride": 256
+        },
+        {
+          "length": 16384,
+          "offset": 32768,
+          "stride": 256
+        }
+      ],
+      "sha256": "1ceaf1cef53f311de04d7bdd7c5323e2b3138bf7e4e06d79f0086a5a8d56be6e",
+      "stride": 256,
+      "width": 256
+    },
+    {
+      "crc32": "96e08f23",
+      "format": "NV12_MODULATION_Y_CR",
+      "height": 128,
+      "length": 49152,
+      "name": "leak_left_narrow_cr_field_nv12",
+      "offset": 9535296,
+      "planes": [
+        {
+          "length": 32768,
+          "offset": 0,
+          "stride": 256
+        },
+        {
+          "length": 16384,
+          "offset": 32768,
+          "stride": 256
+        }
+      ],
+      "sha256": "5e02fa7df7d09f33240d5d97f4a670c01e2abffcccf95f3bcf2321d07adbb3c4",
+      "stride": 256,
+      "width": 256
+    },
+    {
+      "crc32": "ab3386f2",
+      "format": "NV12_MODULATION_Y_CB",
+      "height": 128,
+      "length": 49152,
+      "name": "leak_left_medium_cb_field_nv12",
+      "offset": 9633408,
+      "planes": [
+        {
+          "length": 32768,
+          "offset": 0,
+          "stride": 256
+        },
+        {
+          "length": 16384,
+          "offset": 32768,
+          "stride": 256
+        }
+      ],
+      "sha256": "f29e677f452e79234814a935e7130d0826ee856a0cd34dfca772042d274c8273",
+      "stride": 256,
+      "width": 256
+    },
+    {
+      "crc32": "a4735b59",
+      "format": "NV12_MODULATION_Y_CR",
+      "height": 128,
+      "length": 49152,
+      "name": "leak_left_medium_cr_field_nv12",
+      "offset": 9731584,
+      "planes": [
+        {
+          "length": 32768,
+          "offset": 0,
+          "stride": 256
+        },
+        {
+          "length": 16384,
+          "offset": 32768,
+          "stride": 256
+        }
+      ],
+      "sha256": "36ac9ba20d47b2ad04f79625c96bf201d3aa4d9851aadb4783650dd2726ec331",
+      "stride": 256,
+      "width": 256
+    },
+    {
+      "crc32": "897e6219",
+      "format": "NV12_MODULATION_Y_CB",
+      "height": 128,
+      "length": 49152,
+      "name": "leak_left_wide_cb_field_nv12",
+      "offset": 9829760,
+      "planes": [
+        {
+          "length": 32768,
+          "offset": 0,
+          "stride": 256
+        },
+        {
+          "length": 16384,
+          "offset": 32768,
+          "stride": 256
+        }
+      ],
+      "sha256": "80d2530646572da5267c7ba6037342e6dd352ca9470db491bfac2cac78f6e7e4",
+      "stride": 256,
+      "width": 256
+    },
+    {
+      "crc32": "f4bffcce",
+      "format": "NV12_MODULATION_Y_CR",
+      "height": 128,
+      "length": 49152,
+      "name": "leak_left_wide_cr_field_nv12",
+      "offset": 9878912,
+      "planes": [
+        {
+          "length": 32768,
+          "offset": 0,
+          "stride": 256
+        },
+        {
+          "length": 16384,
+          "offset": 32768,
+          "stride": 256
+        }
+      ],
+      "sha256": "20197ff152c9773261b6a7dda2e122912bbdc8e2eab2e15ecf4e56a3b970f23e",
+      "stride": 256,
+      "width": 256
+    },
+    {
+      "crc32": "5d146ae2",
+      "format": "NV12_MODULATION_Y_CB",
+      "height": 128,
+      "length": 49152,
+      "name": "leak_right_narrow_cb_field_nv12",
+      "offset": 9486144,
+      "planes": [
+        {
+          "length": 32768,
+          "offset": 0,
+          "stride": 256
+        },
+        {
+          "length": 16384,
+          "offset": 32768,
+          "stride": 256
+        }
+      ],
+      "sha256": "642913660c19927cd05bf72cf550735e30b66f15dab273d9d0eb004344958df7",
+      "stride": 256,
+      "width": 256
+    },
+    {
+      "crc32": "49620088",
+      "format": "NV12_MODULATION_Y_CR",
+      "height": 128,
+      "length": 49152,
+      "name": "leak_right_narrow_cr_field_nv12",
+      "offset": 9584256,
+      "planes": [
+        {
+          "length": 32768,
+          "offset": 0,
+          "stride": 256
+        },
+        {
+          "length": 16384,
+          "offset": 32768,
+          "stride": 256
+        }
+      ],
+      "sha256": "0084f5d8a0e770fe8d927917689ba2f7b96e521eb22b5cf96f97198298c89c1d",
+      "stride": 256,
+      "width": 256
+    },
+    {
+      "crc32": "e34d8dd4",
+      "format": "NV12_MODULATION_Y_CB",
+      "height": 128,
+      "length": 49152,
+      "name": "leak_right_medium_cb_field_nv12",
+      "offset": 9682432,
+      "planes": [
+        {
+          "length": 32768,
+          "offset": 0,
+          "stride": 256
+        },
+        {
+          "length": 16384,
+          "offset": 32768,
+          "stride": 256
+        }
+      ],
+      "sha256": "b09c315851929e1a7205cce062d740b0c334cebc4330263858af0dd220c0c7b1",
+      "stride": 256,
+      "width": 256
+    },
+    {
+      "crc32": "27f225bb",
+      "format": "NV12_MODULATION_Y_CR",
+      "height": 128,
+      "length": 49152,
+      "name": "leak_right_medium_cr_field_nv12",
+      "offset": 9780608,
+      "planes": [
+        {
+          "length": 32768,
+          "offset": 0,
+          "stride": 256
+        },
+        {
+          "length": 16384,
+          "offset": 32768,
+          "stride": 256
+        }
+      ],
+      "sha256": "eeaa8640b7199c16bd8c8cb0e5e6d403b92543f590afab343a674756db60e0af",
+      "stride": 256,
+      "width": 256
+    },
+    {
+      "crc32": "0d4a8fc4",
+      "format": "NV12_MODULATION_Y_CB",
+      "height": 128,
+      "length": 49152,
+      "name": "leak_right_wide_cb_field_nv12",
+      "offset": 9928064,
+      "planes": [
+        {
+          "length": 32768,
+          "offset": 0,
+          "stride": 256
+        },
+        {
+          "length": 16384,
+          "offset": 32768,
+          "stride": 256
+        }
+      ],
+      "sha256": "20ac28398b640e4d7ece85539a10b3d0894a407e0d1b7d663b5dd2c305f5d0e4",
+      "stride": 256,
+      "width": 256
+    },
+    {
+      "crc32": "82e3cbbf",
+      "format": "NV12_MODULATION_Y_CR",
+      "height": 128,
+      "length": 49152,
+      "name": "leak_right_wide_cr_field_nv12",
+      "offset": 9977216,
+      "planes": [
+        {
+          "length": 32768,
+          "offset": 0,
+          "stride": 256
+        },
+        {
+          "length": 16384,
+          "offset": 32768,
+          "stride": 256
+        }
+      ],
+      "sha256": "30a0ded047f76d6255443e2493336654423ea723d53c69a9311d814d391cad6d",
+      "stride": 256,
+      "width": 256
+    },
+    {
+      "crc32": "229f68ad",
+      "format": "NV12_MODULATION_Y_CB",
+      "height": 128,
+      "length": 49152,
+      "name": "leak_both_narrow_cb_field_nv12",
+      "offset": 10026368,
+      "planes": [
+        {
+          "length": 32768,
+          "offset": 0,
+          "stride": 256
+        },
+        {
+          "length": 16384,
+          "offset": 32768,
+          "stride": 256
+        }
+      ],
+      "sha256": "0c06a89d2643a4ba6f8065af44ae013b863b982e42e050795543906c1f4c805e",
+      "stride": 256,
+      "width": 256
+    },
+    {
+      "crc32": "c953bbac",
+      "format": "NV12_MODULATION_Y_CR",
+      "height": 128,
+      "length": 49152,
+      "name": "leak_both_narrow_cr_field_nv12",
+      "offset": 10075520,
+      "planes": [
+        {
+          "length": 32768,
+          "offset": 0,
+          "stride": 256
+        },
+        {
+          "length": 16384,
+          "offset": 32768,
+          "stride": 256
+        }
+      ],
+      "sha256": "0354213074d294d1b841f840c04bb7a9e2f7498dcd145c56b0c518306d5e4f83",
+      "stride": 256,
+      "width": 256
+    },
+    {
+      "crc32": "5eaf3f21",
+      "format": "NV12_MODULATION_Y_CB",
+      "height": 128,
+      "length": 49152,
+      "name": "leak_both_medium_cb_field_nv12",
+      "offset": 10124672,
+      "planes": [
+        {
+          "length": 32768,
+          "offset": 0,
+          "stride": 256
+        },
+        {
+          "length": 16384,
+          "offset": 32768,
+          "stride": 256
+        }
+      ],
+      "sha256": "dbb86db9b3d2dd2525a0c38edd2e4cd29f73c7e42cae807ee2ab6d00edeafe92",
+      "stride": 256,
+      "width": 256
+    },
+    {
+      "crc32": "95504ae5",
+      "format": "NV12_MODULATION_Y_CR",
+      "height": 128,
+      "length": 49152,
+      "name": "leak_both_medium_cr_field_nv12",
+      "offset": 10173824,
+      "planes": [
+        {
+          "length": 32768,
+          "offset": 0,
+          "stride": 256
+        },
+        {
+          "length": 16384,
+          "offset": 32768,
+          "stride": 256
+        }
+      ],
+      "sha256": "bfc8126a27dad91dc8d618db90fb4360503d8115b8fd962d65f23f2ae4d5202e",
+      "stride": 256,
+      "width": 256
+    },
+    {
+      "crc32": "358f1d74",
+      "format": "NV12_MODULATION_Y_CB",
+      "height": 128,
+      "length": 49152,
+      "name": "leak_both_wide_cb_field_nv12",
+      "offset": 10222976,
+      "planes": [
+        {
+          "length": 32768,
+          "offset": 0,
+          "stride": 256
+        },
+        {
+          "length": 16384,
+          "offset": 32768,
+          "stride": 256
+        }
+      ],
+      "sha256": "fc0567b292a7f9393b5fcbfde38212aea10faff2550d8f6bc18225a98dd7ee9a",
+      "stride": 256,
+      "width": 256
+    },
+    {
+      "crc32": "9e75f22f",
+      "format": "NV12_MODULATION_Y_CR",
+      "height": 128,
+      "length": 49152,
+      "name": "leak_both_wide_cr_field_nv12",
+      "offset": 10272128,
+      "planes": [
+        {
+          "length": 32768,
+          "offset": 0,
+          "stride": 256
+        },
+        {
+          "length": 16384,
+          "offset": 32768,
+          "stride": 256
+        }
+      ],
+      "sha256": "a161fcf0841caf4136ed253531df63ffd5ffa5cca331dcde0d3440a226736bab",
+      "stride": 256,
+      "width": 256
+    },
+    {
+      "crc32": "6fbae7c5",
+      "format": "NV12_MODULATION_Y_CB",
+      "height": 256,
+      "length": 49152,
+      "name": "leak_left_narrow_cb_field_vertical_nv12",
+      "offset": 10321280,
+      "planes": [
+        {
+          "length": 32768,
+          "offset": 0,
+          "stride": 128
+        },
+        {
+          "length": 16384,
+          "offset": 32768,
+          "stride": 128
+        }
+      ],
+      "sha256": "4fa9ca1a9611a555c8cfd0a7ff52e50b85081f6032e5c03de4977286fcaa0876",
+      "stride": 128,
+      "width": 128
+    },
+    {
+      "crc32": "4a271c46",
+      "format": "NV12_MODULATION_Y_CR",
+      "height": 256,
+      "length": 49152,
+      "name": "leak_left_narrow_cr_field_vertical_nv12",
+      "offset": 10406016,
+      "planes": [
+        {
+          "length": 32768,
+          "offset": 0,
+          "stride": 128
+        },
+        {
+          "length": 16384,
+          "offset": 32768,
+          "stride": 128
+        }
+      ],
+      "sha256": "ac1109583be0e82619cda242d200be213463da7062d721b6e0fc449132e4a40b",
+      "stride": 128,
+      "width": 128
+    },
+    {
+      "crc32": "9c801342",
+      "format": "NV12_MODULATION_Y_CB",
+      "height": 256,
+      "length": 49152,
+      "name": "leak_left_medium_cb_field_vertical_nv12",
+      "offset": 10490752,
+      "planes": [
+        {
+          "length": 32768,
+          "offset": 0,
+          "stride": 128
+        },
+        {
+          "length": 16384,
+          "offset": 32768,
+          "stride": 128
+        }
+      ],
+      "sha256": "b70cd6b345f9e05d77da354ce17d28b8e9850a9d538d76b2d0d2a017e74d04e3",
+      "stride": 128,
+      "width": 128
+    },
+    {
+      "crc32": "9ea94594",
+      "format": "NV12_MODULATION_Y_CR",
+      "height": 256,
+      "length": 49152,
+      "name": "leak_left_medium_cr_field_vertical_nv12",
+      "offset": 10579712,
+      "planes": [
+        {
+          "length": 32768,
+          "offset": 0,
+          "stride": 128
+        },
+        {
+          "length": 16384,
+          "offset": 32768,
+          "stride": 128
+        }
+      ],
+      "sha256": "14de707b4b71bae5959e05bc2101e734bcced89bf867bb5ad397761de2c448b1",
+      "stride": 128,
+      "width": 128
+    },
+    {
+      "crc32": "65346c76",
+      "format": "NV12_MODULATION_Y_CB",
+      "height": 256,
+      "length": 49152,
+      "name": "leak_left_wide_cb_field_vertical_nv12",
+      "offset": 10668672,
+      "planes": [
+        {
+          "length": 32768,
+          "offset": 0,
+          "stride": 128
+        },
+        {
+          "length": 16384,
+          "offset": 32768,
+          "stride": 128
+        }
+      ],
+      "sha256": "fcc01e8a8535d488c5644b8391a21d0d4422ed47f2017e8e36376e8e8531ec5f",
+      "stride": 128,
+      "width": 128
+    },
+    {
+      "crc32": "411a71da",
+      "format": "NV12_MODULATION_Y_CR",
+      "height": 256,
+      "length": 49152,
+      "name": "leak_left_wide_cr_field_vertical_nv12",
+      "offset": 10763136,
+      "planes": [
+        {
+          "length": 32768,
+          "offset": 0,
+          "stride": 128
+        },
+        {
+          "length": 16384,
+          "offset": 32768,
+          "stride": 128
+        }
+      ],
+      "sha256": "140cd01f0ce6bebbcbe59d52a5c7d5410eee8358985581f8870f21a13e5919b8",
+      "stride": 128,
+      "width": 128
+    },
+    {
+      "crc32": "03cca144",
+      "format": "NV12_MODULATION_Y_CB",
+      "height": 256,
+      "length": 49152,
+      "name": "leak_right_narrow_cb_field_vertical_nv12",
+      "offset": 10356864,
+      "planes": [
+        {
+          "length": 32768,
+          "offset": 0,
+          "stride": 128
+        },
+        {
+          "length": 16384,
+          "offset": 32768,
+          "stride": 128
+        }
+      ],
+      "sha256": "719d230a2f524f742e392b1013df2bc5f0374e66cec71d28d52442568354bc64",
+      "stride": 128,
+      "width": 128
+    },
+    {
+      "crc32": "3c10a717",
+      "format": "NV12_MODULATION_Y_CR",
+      "height": 256,
+      "length": 49152,
+      "name": "leak_right_narrow_cr_field_vertical_nv12",
+      "offset": 10441600,
+      "planes": [
+        {
+          "length": 32768,
+          "offset": 0,
+          "stride": 128
+        },
+        {
+          "length": 16384,
+          "offset": 32768,
+          "stride": 128
+        }
+      ],
+      "sha256": "3cc235cf68a7381ab3148f74d36dabda6a8555dc4b9861434869d4ff8115a38d",
+      "stride": 128,
+      "width": 128
+    },
+    {
+      "crc32": "03ee6db4",
+      "format": "NV12_MODULATION_Y_CB",
+      "height": 256,
+      "length": 49152,
+      "name": "leak_right_medium_cb_field_vertical_nv12",
+      "offset": 10530560,
+      "planes": [
+        {
+          "length": 32768,
+          "offset": 0,
+          "stride": 128
+        },
+        {
+          "length": 16384,
+          "offset": 32768,
+          "stride": 128
+        }
+      ],
+      "sha256": "c7bfbda23376769f396e53614543bd74ebb78a3299d5175fb22a2c664769baf2",
+      "stride": 128,
+      "width": 128
+    },
+    {
+      "crc32": "4c7ad603",
+      "format": "NV12_MODULATION_Y_CR",
+      "height": 256,
+      "length": 49152,
+      "name": "leak_right_medium_cr_field_vertical_nv12",
+      "offset": 10619520,
+      "planes": [
+        {
+          "length": 32768,
+          "offset": 0,
+          "stride": 128
+        },
+        {
+          "length": 16384,
+          "offset": 32768,
+          "stride": 128
+        }
+      ],
+      "sha256": "6273c9383590079564b0b7d5e67efd19765098b88b545620efe75c983c0693b1",
+      "stride": 128,
+      "width": 128
+    },
+    {
+      "crc32": "d3cc64b8",
+      "format": "NV12_MODULATION_Y_CB",
+      "height": 256,
+      "length": 49152,
+      "name": "leak_right_wide_cb_field_vertical_nv12",
+      "offset": 10713984,
+      "planes": [
+        {
+          "length": 32768,
+          "offset": 0,
+          "stride": 128
+        },
+        {
+          "length": 16384,
+          "offset": 32768,
+          "stride": 128
+        }
+      ],
+      "sha256": "d1aa84f555038071453b0aa36d9aec2de1b621ba3d833ca4582ea618f77013ef",
+      "stride": 128,
+      "width": 128
+    },
+    {
+      "crc32": "b47fafb4",
+      "format": "NV12_MODULATION_Y_CR",
+      "height": 256,
+      "length": 49152,
+      "name": "leak_right_wide_cr_field_vertical_nv12",
+      "offset": 10808448,
+      "planes": [
+        {
+          "length": 32768,
+          "offset": 0,
+          "stride": 128
+        },
+        {
+          "length": 16384,
+          "offset": 32768,
+          "stride": 128
+        }
+      ],
+      "sha256": "e202876697b3b9373d3cf8b180f9f03b767210eeeb5c11e8a14ebabcd6e53241",
+      "stride": 128,
+      "width": 128
+    },
+    {
+      "crc32": "7aa77286",
+      "format": "NV12_MODULATION_Y_CB",
+      "height": 256,
+      "length": 49152,
+      "name": "leak_both_narrow_cb_field_vertical_nv12",
+      "offset": 10857600,
+      "planes": [
+        {
+          "length": 32768,
+          "offset": 0,
+          "stride": 128
+        },
+        {
+          "length": 16384,
+          "offset": 32768,
+          "stride": 128
+        }
+      ],
+      "sha256": "19ca39fb803fa1d1ef745afeae0a8dff3ebd958cb4e469c0735358886caea67e",
+      "stride": 128,
+      "width": 128
+    },
+    {
+      "crc32": "60e68f56",
+      "format": "NV12_MODULATION_Y_CR",
+      "height": 256,
+      "length": 49152,
+      "name": "leak_both_narrow_cr_field_vertical_nv12",
+      "offset": 10906752,
+      "planes": [
+        {
+          "length": 32768,
+          "offset": 0,
+          "stride": 128
+        },
+        {
+          "length": 16384,
+          "offset": 32768,
+          "stride": 128
+        }
+      ],
+      "sha256": "783f68550d71b84aee65e11ed3a97e8a9081175e3d3dcab2a0753d4254c49885",
+      "stride": 128,
+      "width": 128
+    },
+    {
+      "crc32": "89bf4af1",
+      "format": "NV12_MODULATION_Y_CB",
+      "height": 256,
+      "length": 49152,
+      "name": "leak_both_medium_cb_field_vertical_nv12",
+      "offset": 10955904,
+      "planes": [
+        {
+          "length": 32768,
+          "offset": 0,
+          "stride": 128
+        },
+        {
+          "length": 16384,
+          "offset": 32768,
+          "stride": 128
+        }
+      ],
+      "sha256": "a0726830910b1c46a6cfa9e16dfbd7b7ba2f3616ab787a7823d702987163cacf",
+      "stride": 128,
+      "width": 128
+    },
+    {
+      "crc32": "c402a790",
+      "format": "NV12_MODULATION_Y_CR",
+      "height": 256,
+      "length": 49152,
+      "name": "leak_both_medium_cr_field_vertical_nv12",
+      "offset": 11005056,
+      "planes": [
+        {
+          "length": 32768,
+          "offset": 0,
+          "stride": 128
+        },
+        {
+          "length": 16384,
+          "offset": 32768,
+          "stride": 128
+        }
+      ],
+      "sha256": "1b4b145fe810437f914e0e883ca39ac10eaef9462e2dc00974d5ad6f1fa5d194",
+      "stride": 128,
+      "width": 128
+    },
+    {
+      "crc32": "8abd028d",
+      "format": "NV12_MODULATION_Y_CB",
+      "height": 256,
+      "length": 49152,
+      "name": "leak_both_wide_cb_field_vertical_nv12",
+      "offset": 11054208,
+      "planes": [
+        {
+          "length": 32768,
+          "offset": 0,
+          "stride": 128
+        },
+        {
+          "length": 16384,
+          "offset": 32768,
+          "stride": 128
+        }
+      ],
+      "sha256": "553711a50d1e5b31f935774ab316ac733874dae45746282596f54a6eb81fb5dc",
+      "stride": 128,
+      "width": 128
+    },
+    {
+      "crc32": "e5c8c970",
+      "format": "NV12_MODULATION_Y_CR",
+      "height": 256,
+      "length": 49152,
+      "name": "leak_both_wide_cr_field_vertical_nv12",
+      "offset": 11103360,
+      "planes": [
+        {
+          "length": 32768,
+          "offset": 0,
+          "stride": 128
+        },
+        {
+          "length": 16384,
+          "offset": 32768,
+          "stride": 128
+        }
+      ],
+      "sha256": "2535daa8ab6ce858555dd82c5451221f9cd70beedf49c06ab3fe4754fe162a92",
+      "stride": 128,
+      "width": 128
+    },
+    {
+      "crc32": "9acc86e1",
+      "format": "NV12_MODULATION_Y_CB",
+      "height": 16,
+      "length": 1536,
+      "name": "rainbow_kolor_0_y_pos_nv12",
+      "offset": 11152512,
+      "planes": [
+        {
+          "length": 1024,
+          "offset": 0,
+          "stride": 64
+        },
+        {
+          "length": 512,
+          "offset": 1024,
+          "stride": 64
+        }
+      ],
+      "sha256": "e468fcc30463b18165e569f8d4a350591f4a176cda1ea4eca3576fc7c5e46e39",
+      "stride": 64,
+      "width": 32
+    },
+    {
+      "crc32": "6c1ce17e",
+      "format": "NV12_MODULATION_Y_CB",
+      "height": 16,
+      "length": 1536,
+      "name": "rainbow_kolor_0_y_neg_nv12",
+      "offset": 10326912,
+      "planes": [
+        {
+          "length": 1024,
+          "offset": 0,
+          "stride": 64
+        },
+        {
+          "length": 512,
+          "offset": 1024,
+          "stride": 64
+        }
+      ],
+      "sha256": "80422bc3d307b4a25bdafcc84ac7fb01cb55a09810e8b0f37bb12e0edb5c48ca",
+      "stride": 64,
+      "width": 32
+    },
+    {
+      "crc32": "b72471bb",
+      "format": "NV12_MODULATION_Y_CB",
+      "height": 16,
+      "length": 1536,
+      "name": "rainbow_kolor_0_cb_pos_nv12",
+      "offset": 11154048,
+      "planes": [
+        {
+          "length": 1024,
+          "offset": 0,
+          "stride": 64
+        },
+        {
+          "length": 512,
+          "offset": 1024,
+          "stride": 64
+        }
+      ],
+      "sha256": "f8827800edd48d831814e46a3353d3b59eedcb07a75ab7721156fea9d3f94ddc",
+      "stride": 64,
+      "width": 32
+    },
+    {
+      "crc32": "aa098825",
+      "format": "NV12_MODULATION_Y_CB",
+      "height": 16,
+      "length": 1536,
+      "name": "rainbow_kolor_0_cb_neg_nv12",
+      "offset": 11194688,
+      "planes": [
+        {
+          "length": 1024,
+          "offset": 0,
+          "stride": 64
+        },
+        {
+          "length": 512,
+          "offset": 1024,
+          "stride": 64
+        }
+      ],
+      "sha256": "f2f2a753a5e4a65fbaabb5317b89e33e138078d2adee82e5cc5a67a8005642e3",
+      "stride": 64,
+      "width": 32
+    },
+    {
+      "crc32": "53d5e1a2",
+      "format": "NV12_MODULATION_Y_CR",
+      "height": 16,
+      "length": 1536,
+      "name": "rainbow_kolor_0_cr_pos_nv12",
+      "offset": 11155584,
+      "planes": [
+        {
+          "length": 1024,
+          "offset": 0,
+          "stride": 64
+        },
+        {
+          "length": 512,
+          "offset": 1024,
+          "stride": 64
+        }
+      ],
+      "sha256": "d7fc135eb519bce701c6d116fc435176d9ea02eb5af666cc1cc0626daa5fbd97",
+      "stride": 64,
+      "width": 32
+    },
+    {
+      "crc32": "e1563ee5",
+      "format": "NV12_MODULATION_Y_CR",
+      "height": 16,
+      "length": 1536,
+      "name": "rainbow_kolor_0_cr_neg_nv12",
+      "offset": 11157120,
+      "planes": [
+        {
+          "length": 1024,
+          "offset": 0,
+          "stride": 64
+        },
+        {
+          "length": 512,
+          "offset": 1024,
+          "stride": 64
+        }
+      ],
+      "sha256": "e7e4ead90bb299feb74c6857053edb49b4b7b2f9988537ff957385c38c6ac4f3",
+      "stride": 64,
+      "width": 32
+    },
+    {
+      "crc32": "5af8295e",
+      "format": "NV12_MODULATION_Y_CB",
+      "height": 16,
+      "length": 1536,
+      "name": "rainbow_kolor_1_y_pos_nv12",
+      "offset": 11166016,
+      "planes": [
+        {
+          "length": 1024,
+          "offset": 0,
+          "stride": 64
+        },
+        {
+          "length": 512,
+          "offset": 1024,
+          "stride": 64
+        }
+      ],
+      "sha256": "6246094736584d412a26edff1b36e37d956ac6efafc5bb120b3127bf825120f0",
+      "stride": 64,
+      "width": 32
+    },
+    {
+      "crc32": "6c1ce17e",
+      "format": "NV12_MODULATION_Y_CB",
+      "height": 16,
+      "length": 1536,
+      "name": "rainbow_kolor_1_y_neg_nv12",
+      "offset": 10326912,
+      "planes": [
+        {
+          "length": 1024,
+          "offset": 0,
+          "stride": 64
+        },
+        {
+          "length": 512,
+          "offset": 1024,
+          "stride": 64
+        }
+      ],
+      "sha256": "80422bc3d307b4a25bdafcc84ac7fb01cb55a09810e8b0f37bb12e0edb5c48ca",
+      "stride": 64,
+      "width": 32
+    },
+    {
+      "crc32": "99cab722",
+      "format": "NV12_MODULATION_Y_CB",
+      "height": 16,
+      "length": 1536,
+      "name": "rainbow_kolor_1_cb_pos_nv12",
+      "offset": 11197376,
+      "planes": [
+        {
+          "length": 1024,
+          "offset": 0,
+          "stride": 64
+        },
+        {
+          "length": 512,
+          "offset": 1024,
+          "stride": 64
+        }
+      ],
+      "sha256": "1068c8407de2a0b00d2abc1a77c4e5e0c74b1da462884253d6c05ac437e72a8d",
+      "stride": 64,
+      "width": 32
+    },
+    {
+      "crc32": "6837656e",
+      "format": "NV12_MODULATION_Y_CB",
+      "height": 16,
+      "length": 1536,
+      "name": "rainbow_kolor_1_cb_neg_nv12",
+      "offset": 11193216,
+      "planes": [
+        {
+          "length": 1024,
+          "offset": 0,
+          "stride": 64
+        },
+        {
+          "length": 512,
+          "offset": 1024,
+          "stride": 64
+        }
+      ],
+      "sha256": "b30177144ecab85b8c0e5a27527858d5317c6e10e89fc5c65f184591fc66af74",
+      "stride": 64,
+      "width": 32
+    },
+    {
+      "crc32": "279be37e",
+      "format": "NV12_MODULATION_Y_CR",
+      "height": 16,
+      "length": 1536,
+      "name": "rainbow_kolor_1_cr_pos_nv12",
+      "offset": 11188992,
+      "planes": [
+        {
+          "length": 1024,
+          "offset": 0,
+          "stride": 64
+        },
+        {
+          "length": 512,
+          "offset": 1024,
+          "stride": 64
+        }
+      ],
+      "sha256": "3603276cdd05470897d415c3cb90a1900c291d4c07ed15b95c0b689c3df17981",
+      "stride": 64,
+      "width": 32
+    },
+    {
+      "crc32": "98784f3c",
+      "format": "NV12_MODULATION_Y_CR",
+      "height": 16,
+      "length": 1536,
+      "name": "rainbow_kolor_1_cr_neg_nv12",
+      "offset": 11178880,
+      "planes": [
+        {
+          "length": 1024,
+          "offset": 0,
+          "stride": 64
+        },
+        {
+          "length": 512,
+          "offset": 1024,
+          "stride": 64
+        }
+      ],
+      "sha256": "719c88671534836af02e2a2d475388e4a8ac2723c6a110dba48dc6e85333e49e",
+      "stride": 64,
+      "width": 32
+    },
+    {
+      "crc32": "20870e96",
+      "format": "NV12_MODULATION_Y_CB",
+      "height": 16,
+      "length": 1536,
+      "name": "rainbow_kolor_2_y_pos_nv12",
+      "offset": 11161600,
+      "planes": [
+        {
+          "length": 1024,
+          "offset": 0,
+          "stride": 64
+        },
+        {
+          "length": 512,
+          "offset": 1024,
+          "stride": 64
+        }
+      ],
+      "sha256": "bdbdedca062924749477171cb22db6c16914bc18a8f5789d32f7db3d407597ea",
+      "stride": 64,
+      "width": 32
+    },
+    {
+      "crc32": "6c1ce17e",
+      "format": "NV12_MODULATION_Y_CB",
+      "height": 16,
+      "length": 1536,
+      "name": "rainbow_kolor_2_y_neg_nv12",
+      "offset": 10326912,
+      "planes": [
+        {
+          "length": 1024,
+          "offset": 0,
+          "stride": 64
+        },
+        {
+          "length": 512,
+          "offset": 1024,
+          "stride": 64
+        }
+      ],
+      "sha256": "80422bc3d307b4a25bdafcc84ac7fb01cb55a09810e8b0f37bb12e0edb5c48ca",
+      "stride": 64,
+      "width": 32
+    },
+    {
+      "crc32": "780fb90d",
+      "format": "NV12_MODULATION_Y_CB",
+      "height": 16,
+      "length": 1536,
+      "name": "rainbow_kolor_2_cb_pos_nv12",
+      "offset": 11207616,
+      "planes": [
+        {
+          "length": 1024,
+          "offset": 0,
+          "stride": 64
+        },
+        {
+          "length": 512,
+          "offset": 1024,
+          "stride": 64
+        }
+      ],
+      "sha256": "335e097f6e526f1b1a988f36be5e38e6b827fdf31c448954b28e51041658a989",
+      "stride": 64,
+      "width": 32
+    },
+    {
+      "crc32": "613606dc",
+      "format": "NV12_MODULATION_Y_CB",
+      "height": 16,
+      "length": 1536,
+      "name": "rainbow_kolor_2_cb_neg_nv12",
+      "offset": 11168896,
+      "planes": [
+        {
+          "length": 1024,
+          "offset": 0,
+          "stride": 64
+        },
+        {
+          "length": 512,
+          "offset": 1024,
+          "stride": 64
+        }
+      ],
+      "sha256": "d439b22c3af135f3aaed064672843a58a169d90b5569eaf1cadce992286fd7b0",
+      "stride": 64,
+      "width": 32
+    },
+    {
+      "crc32": "54b57c84",
+      "format": "NV12_MODULATION_Y_CR",
+      "height": 16,
+      "length": 1536,
+      "name": "rainbow_kolor_2_cr_pos_nv12",
+      "offset": 11176128,
+      "planes": [
+        {
+          "length": 1024,
+          "offset": 0,
+          "stride": 64
+        },
+        {
+          "length": 512,
+          "offset": 1024,
+          "stride": 64
+        }
+      ],
+      "sha256": "a9e4994559b9f884be91d3d974e7b25db0e8e3855fc9e73661230db1787dda37",
+      "stride": 64,
+      "width": 32
+    },
+    {
+      "crc32": "bd6707fb",
+      "format": "NV12_MODULATION_Y_CR",
+      "height": 16,
+      "length": 1536,
+      "name": "rainbow_kolor_2_cr_neg_nv12",
+      "offset": 11181760,
+      "planes": [
+        {
+          "length": 1024,
+          "offset": 0,
+          "stride": 64
+        },
+        {
+          "length": 512,
+          "offset": 1024,
+          "stride": 64
+        }
+      ],
+      "sha256": "2e32bd2795bf85e6aff6b54384a571c0a2218282c3ecf09117f5b41af6fc2c7d",
+      "stride": 64,
+      "width": 32
+    },
+    {
+      "crc32": "7bcd7e02",
+      "format": "NV12_MODULATION_Y_CB",
+      "height": 16,
+      "length": 1536,
+      "name": "rainbow_kolor_3_y_pos_nv12",
+      "offset": 11158656,
+      "planes": [
+        {
+          "length": 1024,
+          "offset": 0,
+          "stride": 64
+        },
+        {
+          "length": 512,
+          "offset": 1024,
+          "stride": 64
+        }
+      ],
+      "sha256": "b72bcffa48a1cd9426f543b477fe7d13e2cabfe06271b8dd3f6fa263ca378d17",
+      "stride": 64,
+      "width": 32
+    },
+    {
+      "crc32": "6c1ce17e",
+      "format": "NV12_MODULATION_Y_CB",
+      "height": 16,
+      "length": 1536,
+      "name": "rainbow_kolor_3_y_neg_nv12",
+      "offset": 10326912,
+      "planes": [
+        {
+          "length": 1024,
+          "offset": 0,
+          "stride": 64
+        },
+        {
+          "length": 512,
+          "offset": 1024,
+          "stride": 64
+        }
+      ],
+      "sha256": "80422bc3d307b4a25bdafcc84ac7fb01cb55a09810e8b0f37bb12e0edb5c48ca",
+      "stride": 64,
+      "width": 32
+    },
+    {
+      "crc32": "dcd6be22",
+      "format": "NV12_MODULATION_Y_CB",
+      "height": 16,
+      "length": 1536,
+      "name": "rainbow_kolor_3_cb_pos_nv12",
+      "offset": 11160192,
+      "planes": [
+        {
+          "length": 1024,
+          "offset": 0,
+          "stride": 64
+        },
+        {
+          "length": 512,
+          "offset": 1024,
+          "stride": 64
+        }
+      ],
+      "sha256": "9a943f5a8654b0b6f6ce35d0e552e67bcd0acd21fc840efebad6605331051393",
+      "stride": 64,
+      "width": 32
+    },
+    {
+      "crc32": "dc3a3a85",
+      "format": "NV12_MODULATION_Y_CB",
+      "height": 16,
+      "length": 1536,
+      "name": "rainbow_kolor_3_cb_neg_nv12",
+      "offset": 11171776,
+      "planes": [
+        {
+          "length": 1024,
+          "offset": 0,
+          "stride": 64
+        },
+        {
+          "length": 512,
+          "offset": 1024,
+          "stride": 64
+        }
+      ],
+      "sha256": "163c77d251618cf03c05ed0df7bc55032623e9c9bef965188cabaf526ac1ea41",
+      "stride": 64,
+      "width": 32
+    },
+    {
+      "crc32": "e07bc3c1",
+      "format": "NV12_MODULATION_Y_CR",
+      "height": 16,
+      "length": 1536,
+      "name": "rainbow_kolor_3_cr_pos_nv12",
+      "offset": 11204800,
+      "planes": [
+        {
+          "length": 1024,
+          "offset": 0,
+          "stride": 64
+        },
+        {
+          "length": 512,
+          "offset": 1024,
+          "stride": 64
+        }
+      ],
+      "sha256": "d25a9f49c32159a00ff6f83d44923ff1dfcb98b6cd68337c41acac241f92a4b6",
+      "stride": 64,
+      "width": 32
+    },
+    {
+      "crc32": "8393533f",
+      "format": "NV12_MODULATION_Y_CR",
+      "height": 16,
+      "length": 1536,
+      "name": "rainbow_kolor_3_cr_neg_nv12",
+      "offset": 11163136,
+      "planes": [
+        {
+          "length": 1024,
+          "offset": 0,
+          "stride": 64
+        },
+        {
+          "length": 512,
+          "offset": 1024,
+          "stride": 64
+        }
+      ],
+      "sha256": "358a9374b4fb3070a2b15dafc65be844e9dcb16f3c6a6e9507fac3553e517d0f",
+      "stride": 64,
+      "width": 32
+    },
+    {
+      "crc32": "74047708",
+      "format": "NV12_MODULATION_Y_CB",
+      "height": 16,
+      "length": 1536,
+      "name": "rainbow_pegasus_0_y_pos_nv12",
+      "offset": 11164672,
+      "planes": [
+        {
+          "length": 1024,
+          "offset": 0,
+          "stride": 64
+        },
+        {
+          "length": 512,
+          "offset": 1024,
+          "stride": 64
+        }
+      ],
+      "sha256": "b6e10478946deaeb91991f5c8eeece7c2abfb2b72f71dc97564bb947ed8c1b02",
+      "stride": 64,
+      "width": 32
+    },
+    {
+      "crc32": "6c1ce17e",
+      "format": "NV12_MODULATION_Y_CB",
+      "height": 16,
+      "length": 1536,
+      "name": "rainbow_pegasus_0_y_neg_nv12",
+      "offset": 10326912,
+      "planes": [
+        {
+          "length": 1024,
+          "offset": 0,
+          "stride": 64
+        },
+        {
+          "length": 512,
+          "offset": 1024,
+          "stride": 64
+        }
+      ],
+      "sha256": "80422bc3d307b4a25bdafcc84ac7fb01cb55a09810e8b0f37bb12e0edb5c48ca",
+      "stride": 64,
+      "width": 32
+    },
+    {
+      "crc32": "e2d4421f",
+      "format": "NV12_MODULATION_Y_CB",
+      "height": 16,
+      "length": 1536,
+      "name": "rainbow_pegasus_0_cb_pos_nv12",
+      "offset": 11187648,
+      "planes": [
+        {
+          "length": 1024,
+          "offset": 0,
+          "stride": 64
+        },
+        {
+          "length": 512,
+          "offset": 1024,
+          "stride": 64
+        }
+      ],
+      "sha256": "ffe3be4df912f3e126c6d593ab53ac1ba22c58df9a0f3f7d9da4419664484873",
+      "stride": 64,
+      "width": 32
+    },
+    {
+      "crc32": "eb9f8952",
+      "format": "NV12_MODULATION_Y_CB",
+      "height": 16,
+      "length": 1536,
+      "name": "rainbow_pegasus_0_cb_neg_nv12",
+      "offset": 11196160,
+      "planes": [
+        {
+          "length": 1024,
+          "offset": 0,
+          "stride": 64
+        },
+        {
+          "length": 512,
+          "offset": 1024,
+          "stride": 64
+        }
+      ],
+      "sha256": "f1d22bc913f0710b20fdd2ad7d43582a5b9ff83368d4c6dfae1faa280ad31e6e",
+      "stride": 64,
+      "width": 32
+    },
+    {
+      "crc32": "3d033b9c",
+      "format": "NV12_MODULATION_Y_CR",
+      "height": 16,
+      "length": 1536,
+      "name": "rainbow_pegasus_0_cr_pos_nv12",
+      "offset": 11167552,
+      "planes": [
+        {
+          "length": 1024,
+          "offset": 0,
+          "stride": 64
+        },
+        {
+          "length": 512,
+          "offset": 1024,
+          "stride": 64
+        }
+      ],
+      "sha256": "f98b66facd5367901ae2b8b45fd9ddf72bba3b5f6e37d32cfb49260edfed6f7a",
+      "stride": 64,
+      "width": 32
+    },
+    {
+      "crc32": "fdbd05b3",
+      "format": "NV12_MODULATION_Y_CR",
+      "height": 16,
+      "length": 1536,
+      "name": "rainbow_pegasus_0_cr_neg_nv12",
+      "offset": 11191936,
+      "planes": [
+        {
+          "length": 1024,
+          "offset": 0,
+          "stride": 64
+        },
+        {
+          "length": 512,
+          "offset": 1024,
+          "stride": 64
+        }
+      ],
+      "sha256": "c95ad6c00596e9b30a1260f9ec5080594c540a7f41d83bddab874a4a141aff84",
+      "stride": 64,
+      "width": 32
+    },
+    {
+      "crc32": "698fdef7",
+      "format": "NV12_MODULATION_Y_CB",
+      "height": 16,
+      "length": 1536,
+      "name": "rainbow_pegasus_1_y_pos_nv12",
+      "offset": 11170368,
+      "planes": [
+        {
+          "length": 1024,
+          "offset": 0,
+          "stride": 64
+        },
+        {
+          "length": 512,
+          "offset": 1024,
+          "stride": 64
+        }
+      ],
+      "sha256": "c79dae327ec400087cab4c877f30c877aaaa04aefa89a77515e57de7c57dd550",
+      "stride": 64,
+      "width": 32
+    },
+    {
+      "crc32": "6c1ce17e",
+      "format": "NV12_MODULATION_Y_CB",
+      "height": 16,
+      "length": 1536,
+      "name": "rainbow_pegasus_1_y_neg_nv12",
+      "offset": 10326912,
+      "planes": [
+        {
+          "length": 1024,
+          "offset": 0,
+          "stride": 64
+        },
+        {
+          "length": 512,
+          "offset": 1024,
+          "stride": 64
+        }
+      ],
+      "sha256": "80422bc3d307b4a25bdafcc84ac7fb01cb55a09810e8b0f37bb12e0edb5c48ca",
+      "stride": 64,
+      "width": 32
+    },
+    {
+      "crc32": "486d903d",
+      "format": "NV12_MODULATION_Y_CB",
+      "height": 16,
+      "length": 1536,
+      "name": "rainbow_pegasus_1_cb_pos_nv12",
+      "offset": 11203392,
+      "planes": [
+        {
+          "length": 1024,
+          "offset": 0,
+          "stride": 64
+        },
+        {
+          "length": 512,
+          "offset": 1024,
+          "stride": 64
+        }
+      ],
+      "sha256": "11086dea9668a1d26af39e3bc6635412073d4781a7769ec8c3047a318e63bec5",
+      "stride": 64,
+      "width": 32
+    },
+    {
+      "crc32": "308cb4ea",
+      "format": "NV12_MODULATION_Y_CB",
+      "height": 16,
+      "length": 1536,
+      "name": "rainbow_pegasus_1_cb_neg_nv12",
+      "offset": 11177600,
+      "planes": [
+        {
+          "length": 1024,
+          "offset": 0,
+          "stride": 64
+        },
+        {
+          "length": 512,
+          "offset": 1024,
+          "stride": 64
+        }
+      ],
+      "sha256": "b2e1799d7caa117ca334bc0fc2b9f4c2df62821fa8bbc172da271fcb8c8cd3c3",
+      "stride": 64,
+      "width": 32
+    },
+    {
+      "crc32": "79da394b",
+      "format": "NV12_MODULATION_Y_CR",
+      "height": 16,
+      "length": 1536,
+      "name": "rainbow_pegasus_1_cr_pos_nv12",
+      "offset": 11186240,
+      "planes": [
+        {
+          "length": 1024,
+          "offset": 0,
+          "stride": 64
+        },
+        {
+          "length": 512,
+          "offset": 1024,
+          "stride": 64
+        }
+      ],
+      "sha256": "7afd6415a3e9dbebca8def504ee9204f882d08dc7f4a47e24e0c2adc63be31f8",
+      "stride": 64,
+      "width": 32
+    },
+    {
+      "crc32": "2140680f",
+      "format": "NV12_MODULATION_Y_CR",
+      "height": 16,
+      "length": 1536,
+      "name": "rainbow_pegasus_1_cr_neg_nv12",
+      "offset": 11174784,
+      "planes": [
+        {
+          "length": 1024,
+          "offset": 0,
+          "stride": 64
+        },
+        {
+          "length": 512,
+          "offset": 1024,
+          "stride": 64
+        }
+      ],
+      "sha256": "cf89358615188c8ce70bbf594412202484754cd32d27ce86c4baf3d1bfce0439",
+      "stride": 64,
+      "width": 32
+    },
+    {
+      "crc32": "8e3a1e80",
+      "format": "NV12_MODULATION_Y_CB",
+      "height": 16,
+      "length": 1536,
+      "name": "rainbow_pegasus_2_y_pos_nv12",
+      "offset": 11184768,
+      "planes": [
+        {
+          "length": 1024,
+          "offset": 0,
+          "stride": 64
+        },
+        {
+          "length": 512,
+          "offset": 1024,
+          "stride": 64
+        }
+      ],
+      "sha256": "0647451149a99285b88c102eec4207e7b5cd64c6830a7251fa9b5d689afcd64d",
+      "stride": 64,
+      "width": 32
+    },
+    {
+      "crc32": "6c1ce17e",
+      "format": "NV12_MODULATION_Y_CB",
+      "height": 16,
+      "length": 1536,
+      "name": "rainbow_pegasus_2_y_neg_nv12",
+      "offset": 10326912,
+      "planes": [
+        {
+          "length": 1024,
+          "offset": 0,
+          "stride": 64
+        },
+        {
+          "length": 512,
+          "offset": 1024,
+          "stride": 64
+        }
+      ],
+      "sha256": "80422bc3d307b4a25bdafcc84ac7fb01cb55a09810e8b0f37bb12e0edb5c48ca",
+      "stride": 64,
+      "width": 32
+    },
+    {
+      "crc32": "d92b26f2",
+      "format": "NV12_MODULATION_Y_CB",
+      "height": 16,
+      "length": 1536,
+      "name": "rainbow_pegasus_2_cb_pos_nv12",
+      "offset": 11173312,
+      "planes": [
+        {
+          "length": 1024,
+          "offset": 0,
+          "stride": 64
+        },
+        {
+          "length": 512,
+          "offset": 1024,
+          "stride": 64
+        }
+      ],
+      "sha256": "ce0609740af662b40ba33ea5c1fded07081d28a17e46874f327f1043f375bb70",
+      "stride": 64,
+      "width": 32
+    },
+    {
+      "crc32": "06c0e745",
+      "format": "NV12_MODULATION_Y_CB",
+      "height": 16,
+      "length": 1536,
+      "name": "rainbow_pegasus_2_cb_neg_nv12",
+      "offset": 11180416,
+      "planes": [
+        {
+          "length": 1024,
+          "offset": 0,
+          "stride": 64
+        },
+        {
+          "length": 512,
+          "offset": 1024,
+          "stride": 64
+        }
+      ],
+      "sha256": "3aca57dbfe3b1b911f7dc5dc9a50a7eb62e59d4d468daeebd5d39c2c21c3b909",
+      "stride": 64,
+      "width": 32
+    },
+    {
+      "crc32": "d47e98a9",
+      "format": "NV12_MODULATION_Y_CR",
+      "height": 16,
+      "length": 1536,
+      "name": "rainbow_pegasus_2_cr_pos_nv12",
+      "offset": 11183296,
+      "planes": [
+        {
+          "length": 1024,
+          "offset": 0,
+          "stride": 64
+        },
+        {
+          "length": 512,
+          "offset": 1024,
+          "stride": 64
+        }
+      ],
+      "sha256": "181b7e0b460c7f3b864ad711b29ebfd1e0fbfe220652b9f476a73069164c867f",
+      "stride": 64,
+      "width": 32
+    },
+    {
+      "crc32": "a279f9c1",
+      "format": "NV12_MODULATION_Y_CR",
+      "height": 16,
+      "length": 1536,
+      "name": "rainbow_pegasus_2_cr_neg_nv12",
+      "offset": 11190528,
+      "planes": [
+        {
+          "length": 1024,
+          "offset": 0,
+          "stride": 64
+        },
+        {
+          "length": 512,
+          "offset": 1024,
+          "stride": 64
+        }
+      ],
+      "sha256": "bd1f6a2d04c5d0f0798e1d5ede18c881e1b21c557f298d4f2e0d15f023a328bf",
+      "stride": 64,
+      "width": 32
+    },
+    {
+      "crc32": "73d7927f",
+      "format": "NV12_MODULATION_Y_CB",
+      "height": 16,
+      "length": 1536,
+      "name": "rainbow_pegasus_3_y_pos_nv12",
+      "offset": 11198912,
+      "planes": [
+        {
+          "length": 1024,
+          "offset": 0,
+          "stride": 64
+        },
+        {
+          "length": 512,
+          "offset": 1024,
+          "stride": 64
+        }
+      ],
+      "sha256": "1d5dae1791077373fbb884cc9fb33528d78842bb193144b28d7b6b5bc2505eff",
+      "stride": 64,
+      "width": 32
+    },
+    {
+      "crc32": "6c1ce17e",
+      "format": "NV12_MODULATION_Y_CB",
+      "height": 16,
+      "length": 1536,
+      "name": "rainbow_pegasus_3_y_neg_nv12",
+      "offset": 10326912,
+      "planes": [
+        {
+          "length": 1024,
+          "offset": 0,
+          "stride": 64
+        },
+        {
+          "length": 512,
+          "offset": 1024,
+          "stride": 64
+        }
+      ],
+      "sha256": "80422bc3d307b4a25bdafcc84ac7fb01cb55a09810e8b0f37bb12e0edb5c48ca",
+      "stride": 64,
+      "width": 32
+    },
+    {
+      "crc32": "6c794962",
+      "format": "NV12_MODULATION_Y_CB",
+      "height": 16,
+      "length": 1536,
+      "name": "rainbow_pegasus_3_cb_pos_nv12",
+      "offset": 11200448,
+      "planes": [
+        {
+          "length": 1024,
+          "offset": 0,
+          "stride": 64
+        },
+        {
+          "length": 512,
+          "offset": 1024,
+          "stride": 64
+        }
+      ],
+      "sha256": "9209be15cf8d570e274ab119f6eec029dc03c0615d1b34b1a1adf49f6366e048",
+      "stride": 64,
+      "width": 32
+    },
+    {
+      "crc32": "ed127243",
+      "format": "NV12_MODULATION_Y_CB",
+      "height": 16,
+      "length": 1536,
+      "name": "rainbow_pegasus_3_cb_neg_nv12",
+      "offset": 11201984,
+      "planes": [
+        {
+          "length": 1024,
+          "offset": 0,
+          "stride": 64
+        },
+        {
+          "length": 512,
+          "offset": 1024,
+          "stride": 64
+        }
+      ],
+      "sha256": "68f6456a1ff7856748cc1fb565091172c0ab38029a9573462474fc900d8e69b4",
+      "stride": 64,
+      "width": 32
+    },
+    {
+      "crc32": "38b317ad",
+      "format": "NV12_MODULATION_Y_CR",
+      "height": 16,
+      "length": 1536,
+      "name": "rainbow_pegasus_3_cr_pos_nv12",
+      "offset": 11206336,
+      "planes": [
+        {
+          "length": 1024,
+          "offset": 0,
+          "stride": 64
+        },
+        {
+          "length": 512,
+          "offset": 1024,
+          "stride": 64
+        }
+      ],
+      "sha256": "86cb5fd97b4d4c428edab31dcc1ea5292472326eed540bf0f0aeb82e529f17be",
+      "stride": 64,
+      "width": 32
+    },
+    {
+      "crc32": "7effcbe7",
+      "format": "NV12_MODULATION_Y_CR",
+      "height": 16,
+      "length": 1536,
+      "name": "rainbow_pegasus_3_cr_neg_nv12",
+      "offset": 11209152,
+      "planes": [
+        {
+          "length": 1024,
+          "offset": 0,
+          "stride": 64
+        },
+        {
+          "length": 512,
+          "offset": 1024,
+          "stride": 64
+        }
+      ],
+      "sha256": "3e55b7bd97186aca5fcbdf4da0e88de3d02aac2d5ed85b28e549f4f7920f78f5",
+      "stride": 64,
+      "width": 32
+    }
+  ],
+  "blob_file": "runtime.raw",
+  "blob_length": 11210688,
+  "blob_sha256": "d93119515fa279ea7768ca5e031de59d2972bcfeeec5fa18b77f09fb4f1e6946",
+  "generator": "gr3-build-textures-v6-compact-rainbow-fields",
+  "model": {
+    "color": "BT.601 full range, NV12 CbCr, RGB premultiplied against black",
+    "grain": "PCG64 multiscale correlated single density channel; uncalibrated",
+    "legacy_leak_commit": "0818cfeb00d92b09c89a68d1795707560343c0de",
+    "legacy_leak_seed": 1376199949,
+    "legacy_spreads": {
+      "medium": 4,
+      "narrow": 1,
+      "wide": 8
+    },
+    "modulation": "Scalar byte weights, not colors: Y=mask, selected Cb or Cr=rounded 2x2 mask mean, other UV byte=0; all padding=0. No 128 chroma center. Optical/math appearance is an uncalibrated candidate for camera acceptance.",
+    "runtime": "raw uncompressed host-generated experimental inputs; no hardware compatibility claim",
+    "warm_rgb": [
+      255,
+      112,
+      32
+    ]
+  },
+  "numpy_version": "2.0.2",
+  "packer_source_sha256": "2356d4846436b814ec9eea2cc03e7fe11a78437c7dda44ab75ed5f9fb44cd6c1",
+  "parameters": {
+    "height": 2048,
+    "leak_height": 128,
+    "leak_width": 256,
+    "rainbow_height": 16,
+    "rainbow_width": 32,
+    "seed": 20261031,
+    "width": 3072
+  },
+  "resource_set": "runtime_modulation",
+  "schema": 1,
+  "source_blob_sha256": "65453c90e740e384e1c51c9187ca6a0e19aa14956827ff13236e3b9c475d8a67",
+  "source_manifest_sha256": "baf0a400eaf76bbaef1a944cb56257f635bf96e06ecd1aad33600f26b71cd584",
+  "source_sha256": "2356d4846436b814ec9eea2cc03e7fe11a78437c7dda44ab75ed5f9fb44cd6c1",
+  "packing": {
+    "schema": "m10v-immutable-overlap/v1",
+    "alignment": 64,
+    "strategy": "reordered-overlap",
+    "source_blob_length": 11268096,
+    "source_blob_sha256": "f3ea03e2eb934f8a3d01e3955eb6b69d6155a607ae76b5525b9cbdacd3141efb",
+    "source_saved_bytes": 57408,
+    "logical_assets": 85,
+    "unique_roots": 77,
+    "aliased_assets": 8,
+    "physical_root_order": [
+      0,
+      1,
+      7,
+      2,
+      8,
+      3,
+      9,
+      4,
+      10,
+      5,
+      6,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      25,
+      20,
+      26,
+      21,
+      27,
+      22,
+      28,
+      23,
+      29,
+      24,
+      30,
+      31,
+      32,
+      33,
+      34,
+      35,
+      36,
+      37,
+      39,
+      41,
+      42,
+      55,
+      57,
+      49,
+      60,
+      61,
+      43,
+      65,
+      52,
+      67,
+      58,
+      75,
+      72,
+      53,
+      70,
+      48,
+      76,
+      54,
+      77,
+      73,
+      71,
+      63,
+      47,
+      78,
+      66,
+      46,
+      40,
+      64,
+      45,
+      79,
+      81,
+      82,
+      69,
+      59,
+      83,
+      51,
+      84
+    ],
+    "overlap_bytes": 57408,
+    "fidelity": "every complete contiguous payload verified byte-for-byte"
+  },
+  "base": 1411584064
+}

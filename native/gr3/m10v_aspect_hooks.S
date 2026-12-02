@@ -372,6 +372,43 @@ entry text_draw
     jump 0x540b8bc8
 
 #if M10V_HALF_FRAME
+/* Native grid OFF currently hides the same widget the crop layer keeps
+ * visible. On every property refresh that publishes hidden -> visible to
+ * the compositor. Keep only the verified still mask's GridView visible;
+ * explicit hide (r2==0), other layers, movie, ADJ and overrides stay native.
+ * This hook is reached only by the native grid-setting == OFF branch. */
+entry grid_keep_visible
+    push {r0-r3,ip,lr}
+    ldr r0,[r4,#0x160]
+    cmp r0,r6
+    bne 2f
+    ldrb r0,[r4,#0x2d1]
+    cmp r0,#3
+    beq 2f
+    bl m10v_aspect_mask_active
+    cmp r0,#0
+    beq 2f
+    pop {r0-r3,ip,lr}
+    mov r5,#1
+    jump 0x53177534
+2:  pop {r0-r3,ip,lr}
+    jump 0x53177530
+
+/* The retained crop setup used native visibility as a proxy for grid ON.
+ * After suppressing the grid-OFF hide, obtain that setting independently
+ * so keeping a mask visible cannot accidentally turn grid lines on. */
+entry grid_style
+    push {r0-r3,ip,lr}
+    mrs ip,apsr
+    push {r4,ip}
+    mov r0,r7
+    bl m10v_aspect_grid_lines
+    mov r9,r0
+    pop {r4,ip}
+    msr apsr_nzcvq,ip
+    pop {r0-r3,ip,lr}
+    jump 0x540b7ca8
+
 /* The native LiveView property-setup callback, never the OnDraw callback.
  * Every active private ratio needs a fresh parent canvas even when two ratios
  * share the same native class, full-frame geometry and custom grid vtable.

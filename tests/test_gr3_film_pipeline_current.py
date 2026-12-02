@@ -650,17 +650,24 @@ for(const [id,prior] of [[331],[332],[333],[334],[330,old],[33,rc1],[334,rc1]]){
             if at == 0x53828014:
                 u.reg_write(A.UC_ARM_REG_R0, manager)
             elif at == 0x53825648:
-                self.assertEqual(u.reg_read(A.UC_ARM_REG_R2), 184)
-                reads.append(at)
-                u.mem_write(u.reg_read(A.UC_ARM_REG_R3), saved)
-                u.reg_write(A.UC_ARM_REG_R0, 1)
+                count=u.reg_read(A.UC_ARM_REG_R2)
+                name=bytes(u.mem_read(u.reg_read(A.UC_ARM_REG_R1),12)).split(b'\0')[0]
+                reads.append((name,count))
+                if name.startswith(b'M10VT'):
+                    self.assertTrue(self.manifest.get('film_adjustments'))
+                    self.assertEqual(count,236);u.reg_write(A.UC_ARM_REG_R0,0)
+                else:
+                    self.assertEqual(count,184)
+                    u.mem_write(u.reg_read(A.UC_ARM_REG_R3), saved)
+                    u.reg_write(A.UC_ARM_REG_R0,1)
             else:
                 return
             u.reg_write(A.UC_ARM_REG_PC, u.reg_read(A.UC_ARM_REG_LR))
         hook = e.u.hook_add(UC_HOOK_CODE, storage)
         self.assertEqual(self.call(e, 'm10v_camera_library_load', data), 0)
         e.u.hook_del(hook)
-        self.assertEqual(len(reads), 2)
+        self.assertEqual(sum(count==184 for _,count in reads),2)
+        self.assertEqual(sum(count==236 for _,count in reads),4 if self.manifest.get('film_adjustments') else 0)
         self.enqueue(e, recipe, 19)
         self.make(e, recipe, obj, frame)
         self.assertEqual(self.call(e, 'm10v_isp_frame_recipe_completed', recipe, si, 25, data), 1)

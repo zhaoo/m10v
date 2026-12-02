@@ -28,6 +28,7 @@ class NativeAspectPreview(unittest.TestCase):
             # the old source-only ADJ fixture loaded just its appended code.
             for address, expected in ((0x53668b04, bytes.fromhex('ab3e29ea')),
                                       (0x53668fb0, bytes.fromhex('943d29ea')),
+                                      (0x53669424, struct.pack('<I', 0xea000000 | (((0x540b928c-0x53669424-8)>>2)&0xffffff))),
                                       (0x53437228, struct.pack('<I', 0xea000000 | (((0x540b92d0-0x53437228-8)>>2)&0xffffff)))):
                 offset=address-BASE
                 self.assertEqual(self.rom[offset:offset+4], expected)
@@ -91,7 +92,7 @@ class NativeAspectPreview(unittest.TestCase):
         # then show its frame-only view. No visible-grid fixture is assumed.
         camera.u.mem_write(view+0x9e,b'\0')
 
-        def repaint(private):
+        def repaint(private, grid=False):
             setup = camera.read_words(0x53b2fa48, 1)[0]
             camera.call(setup, display, 1, 1)
             vptr = camera.read_words(view, 1)[0]
@@ -104,6 +105,8 @@ class NativeAspectPreview(unittest.TestCase):
                            if struct.pack('<I',address) in table]
                 self.assertEqual(len(callbacks),1)
                 callback=callbacks[0]
+                self.assertEqual(callback, 0x540b90a4 if grid else 0x540b91cc,
+                    'native grid setting must choose grid+mask or mask-only independently of visibility')
             camera.call(callback, view, surface)
         camera.boundaries[0x5339c3b0] = lambda: 0  # Native base grid paint.
         camera.boundaries[0x533ab9bc] = lambda: 0
@@ -118,7 +121,8 @@ class NativeAspectPreview(unittest.TestCase):
         camera.boundaries[0x540b88b4] = rectangle
         # Native list selection, descriptor lookup, apply callback, post-apply
         # bookkeeping all run; this is the callsite seen at LR=0x531a3160.
-        for row, raw, expected in ((4, 4, [[0,0,720,108,16],[0,372,720,108,16]]),
+        for row, raw, expected in ((3, 2, [[0,0,720,38,1],[0,442,720,38,1]]),
+                                   (4, 4, [[0,0,720,108,16],[0,372,720,108,16]]),
                                    (5, 5, [[0,0,80,480,16],[640,0,80,480,16]])):
             with self.subTest(raw=raw):
                 camera.u.mem_write(adj.LIST + 0x110, struct.pack('<H', row))
@@ -128,9 +132,42 @@ class NativeAspectPreview(unittest.TestCase):
                 masks.clear()
                 visibility.clear()
                 repaint(True)
-                self.assertIn(False,visibility)
+                self.assertNotIn(False,visibility)
                 self.assertIn(True,visibility)
                 self.assertEqual(masks, expected)
+                # Repeated native property setup must keep an already visible
+                # crop mask visible. Hide/show publishes two compositor states
+                # even when the ratio and canvas have not changed.
+                visibility.clear()
+                masks.clear()
+                repaint(True)
+                self.assertNotIn(False, visibility,
+                    'unchanged crop mask is hidden and shown on every native refresh')
+                self.assertEqual(masks, expected)
+                # The native explicit layer-hide request still wins. It must
+                # not be mistaken for the separate grid-setting OFF branch.
+                visibility.clear()
+                camera.call(camera.read_words(0x53b2fa48, 1)[0], display, 1, 0)
+                self.assertFalse(camera.u.mem_read(view + 0x9e, 1)[0])
+                self.assertIn(False, visibility)
+                repaint(True)
+        camera.boundaries[0x53177484] = lambda: 0  # Native grid placement graphics leaf.
+        def native_grid_style():
+            widget=camera.u.reg_read(camera.A.UC_ARM_REG_R0)
+            style=camera.u.reg_read(camera.A.UC_ARM_REG_R1)
+            colour=camera.u.reg_read(camera.A.UC_ARM_REG_R2)
+            camera.u.mem_write(widget+0xf4,bytes([style,colour]))
+            return 0
+        camera.boundaries[0x5339c340] = native_grid_style
+        for mode in range(3):
+            camera.u.mem_write(display + 0x2d1, bytes([mode]))
+            for enabled in (0, 1, 0):
+                with self.subTest(display_mode=mode, grid=enabled):
+                    camera.u.mem_write(support.support.PROPERTIES + 0x8e2 + 2*mode, bytes([enabled]))
+                    visibility.clear()
+                    repaint(True, bool(enabled))
+                    self.assertNotIn(False, visibility)
+        camera.u.mem_write(display + 0x2d1, b'\1')
         # The existing movie and native forced-aspect policy still owns LCD
         # rendering even when the still UI copy retains a private ratio.
         for condition in ('movie', 'override'):
@@ -216,3 +253,17 @@ class NativeAspectPreview(unittest.TestCase):
         camera.words(0x550645f0, 0x08000000)
         self.assertEqual(camera.call(0x53669424, profile, 1), 0)
         self.assertFalse(camera.assertions)
+
+    def test_main_view_keeps_full_backing_before_and_after_half_press_apply(self):
+        camera, fixture, capture, data = self.device()
+        camera.words(0x550645f0, 0x08000000)
+        profile = 0x550b0000
+        for selected in (2, 4, 5, 6):
+            camera.u.mem_write(support.support.RATIO, bytes([selected]))
+            self.assertEqual(fixture.ratio(), selected)
+            for committed in (0, selected, 0, selected):
+                with self.subTest(selected=selected, committed=committed):
+                    camera.u.mem_write(data + 0x7b6, bytes([committed]))
+                    self.assertEqual(camera.call(0x5354a778, capture), committed)
+                    self.assertEqual(camera.call(0x53669424, profile, 1), 0,
+                        'masked LCD must not alternate native backing class as capture applies')

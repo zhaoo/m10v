@@ -57,11 +57,13 @@ class DetailSelectionArmTests(unittest.TestCase):
         e.w32(event, 0x35)
         model = 0x55068200
         active, writes = [27], []
+        self.custom_bank = 0
+        self.bank_writes = []
         self.film_trace = []
         fs, link, manager = [e.alloc(n) for n in (0x24, 4, 12)]
         e.w32(manager + 8, link); e.w32(link, fs)
         e.u.mem_write(fs + 0x20, b'\1')
-        journal = {'fail': False, 'files': {}, 'rollback': [], 'state': state}
+        journal = {'fail': False, 'files': {}, 'rollback': [], 'state': state,'real_load':False}
 
         def service(u, address, size, unused):
             if address == self.manifest['symbols'].get('m10v_debug_log'):
@@ -78,7 +80,11 @@ class DetailSelectionArmTests(unittest.TestCase):
             elif address in (self.manifest['settings_menu']['exports'].get('m10v_ab_adj_exit_original'),
                              self.manifest['settings_menu']['exports'].get('m10v_ab_adj_refresh_original')): result=0
             elif address == 0x532bd6b4: result = active[0]
-            elif address == 0x532bd6d4: result = 0
+            elif address == 0x532bd6d4: result = self.custom_bank
+            elif address == 0x532bd61c:
+                self.custom_bank = u.reg_read(A.UC_ARM_REG_R1)
+                self.bank_writes.append(self.custom_bank)
+                result = 0
             elif address == 0x532c26c0:
                 active[0] = u.reg_read(A.UC_ARM_REG_R1)
                 writes.append(active[0]); result = 0
@@ -91,17 +97,19 @@ class DetailSelectionArmTests(unittest.TestCase):
                 size, ptr = u.reg_read(A.UC_ARM_REG_R2), u.reg_read(A.UC_ARM_REG_R3)
                 if address == 0x53825fa8:
                     result = int(not journal['fail'])
-                    if result: journal['files'][name] = bytes(u.mem_read(ptr, size))
+                    if result:
+                        saved=bytes(u.mem_read(ptr,size));journal['files'][name]=saved
+                        if size==236:state[:]=saved[8:192]
+                        elif size==184:state[:]=saved
                 else:
                     result = int(name in journal['files'])
                     if result:
                         saved = journal['files'][name]
                         u.mem_write(ptr, saved)
-                        state[:] = saved
             elif address == 0x5339ee0c:
                 journal['rollback'].append(u.reg_read(A.UC_ARM_REG_R1)); result = 0
             elif address == self.manifest['symbols']['m10v_camera_library_load']:
-
+                if journal['real_load']:return
                 u.mem_write(u.reg_read(A.UC_ARM_REG_R0), bytes(state)); result = 0
             elif address == self.manifest['settings_menu']['exports']['m10v_ab_adj_event_original']:
                 if self.real_adj_events:return  # Execute the genuine native ADJ event body.
@@ -113,26 +121,43 @@ class DetailSelectionArmTests(unittest.TestCase):
         self.journal = journal
         return e, controller, ui, event, active, writes
 
-    def test_fn_snapshots_each_highlight_without_activating_it(self):
+    def test_highlight_immediately_activates_each_film_before_fn_without_ok(self):
         e, controller, ui, event, active, writes = self.selection_machine()
         for row, tone in ((14, 25), (15, 26), (14, 25)):
             e.call(0x531a0ba0, controller, row)
-            self.assertEqual(self.call(e, 'm10v_camera_library_adj_tone'), tone)
+            self.assertEqual(active, [tone], 'ADJ cursor must immediately select the shooting film')
+            self.assertEqual(self.call(e, 'm10v_camera_library_adj_tone'), 0)
             e.call(0x531acbe4, ui)
             self.assertEqual(e.u.mem_read(ui + 0x198, 1)[0], tone,
                 'Fn opened the active film instead of the highlighted film')
-            self.assertEqual(active, [27])
-            self.assertEqual(writes, [])
+        self.assertEqual(writes, [25, 26, 25])
         self.assertEqual(e.assertions, [], 'Fn must not send appended tones to the stock 12-kind switch')
 
-    def test_cancel_discards_candidate_and_next_fn_uses_active_tone(self):
+    def test_leaving_adj_keeps_the_immediately_selected_native_tone(self):
         e, controller, ui, event, active, writes = self.selection_machine()
         e.call(0x531a0ba0, controller, 15)
         e.call(self.manifest['symbols']['m10v_hdf_adj_event'], controller, event)
         self.assertEqual(self.call(e, 'm10v_camera_library_adj_tone'), 0)
         e.call(0x531acbe4, ui)
-        self.assertEqual(e.u.mem_read(ui + 0x198, 1)[0], 27)
-        self.assertEqual(writes, [])
+        self.assertEqual(e.u.mem_read(ui + 0x198, 1)[0], 26)
+        self.assertEqual(writes, [26])
+
+    def test_library_row_and_invalid_cursor_cannot_select_a_custom_bank(self):
+        e, controller, ui, event, active, writes = self.selection_machine()
+        for row in (self.call(e, 'm10v_camera_library_menu_index'), 255, 0xffffffff):
+            e.call(0x531a0ba0, controller, row)
+            self.assertEqual(active, [27])
+            self.assertEqual(writes, [])
+            self.assertEqual(self.bank_writes, [])
+
+    def test_custom_bank_rows_use_native_bank_selection_and_return_to_film(self):
+        e, controller, ui, event, active, writes = self.selection_machine()
+        for row, bank in ((12, 1), (13, 2), (14, 0)):
+            e.call(0x531a0ba0, controller, row)
+            self.assertEqual(self.custom_bank, bank)
+        self.assertEqual(self.bank_writes, [1, 2, 0])
+        self.assertEqual(active, [25])
+        self.assertEqual(writes, [25])
 
     def test_each_fn_edit_persists_its_frozen_slot_and_failed_save_restores_slider(self):
         e, controller, ui, event, active, writes = self.selection_machine()
@@ -157,7 +182,7 @@ class DetailSelectionArmTests(unittest.TestCase):
             self.assertEqual(bytes(self.journal['state']), after)
             self.assertEqual(self.journal['rollback'][-1], grain)
             self.journal['fail'] = False
-        self.assertEqual(writes, [])
+        self.assertEqual(writes, [25, 27, 26, 27])
         self.assertEqual(active, [27])
 
     def test_factory_fn_and_raw_development_keep_the_stock_tone_snapshot(self):
@@ -165,13 +190,14 @@ class DetailSelectionArmTests(unittest.TestCase):
         active[0] = 16
         e.call(0x531a0ba0, controller, 0)
         e.call(0x531acbe4, ui)
-        self.assertEqual(e.u.mem_read(ui + 0x198, 1)[0], 16)
-        self.assertEqual(e.u.mem_read(ui + 0x19a, 1)[0], 5)
+        self.assertEqual(e.u.mem_read(ui + 0x198, 1)[0], 11)
+        self.assertEqual(e.u.mem_read(ui + 0x19a, 1)[0], 0)
         e.call(0x531a0ba0, controller, 14)
         e.u.mem_write(0x55068200 + 0x1b, b'\1')
+        active[0] = 16  # Separate RAW-development model selection.
         e.call(0x531acbe4, ui)
         self.assertEqual(e.u.mem_read(ui + 0x198, 1)[0], 16)
-        self.assertEqual(writes, [])
+        self.assertEqual(writes, [11, 25])
         self.assertEqual(e.assertions, [])
 
     def test_raw_detail_controller_ignores_candidate_even_when_shooting_model_is_live(self):
@@ -179,6 +205,7 @@ class DetailSelectionArmTests(unittest.TestCase):
         active[0] = 16
         e.call(0x531a0ba0, controller, 14)
         e.u.mem_write(ui + 0x19b, b'\1')
+        active[0] = 16
         e.call(0x531acbe4, ui)
         self.assertEqual(e.u.mem_read(ui + 0x198, 1)[0], 16)
         self.assertEqual(e.assertions, [])
@@ -190,12 +217,19 @@ class DetailSelectionArmTests(unittest.TestCase):
         e.call(0x531a0ba0,controller,14)
         e.call(0x531acbe4,ui)
         self.assertEqual(self.call(e,'m10v_detail_control',2,ui,(3<<8)|3),1)
-        self.assertIn((360,ui,27,25,25),self.film_trace)
-        self.assertIn((362,ui,2,(3<<8)|3,0),self.film_trace)
+        self.assertIn((382,controller,14,25,0),self.film_trace)
+        self.assertIn((360,ui,25,0,25),self.film_trace)
+        self.assertFalse(any(r[0] in (362,363,364) for r in self.film_trace),
+                         'successful slider steps do not write synchronous SD debug pages')
+        self.assertEqual(self.journal['state'][14],3)
+        self.journal['fail']=True
+        self.assertEqual(self.call(e,'m10v_detail_control',2,ui,(3<<8)|2),0)
+        self.assertIn((362,ui,2,(3<<8)|2,0),self.film_trace)
         identity=[r for r in self.film_trace if r[0]==363]
         self.assertEqual(identity[-1][2],struct.unpack_from('<H',bytes.fromhex(self.manifest['initial_state_hex']),12)[0])
         written=[r for r in self.film_trace if r[0]==364]
-        self.assertEqual(written[-1][1:4],(ui,0,0))
+        self.assertEqual(written[-1][1:3],(ui,0))
+        self.assertNotEqual(written[-1][3],0)
         self.assertEqual(self.journal['state'][14],3)
 
     def construct_native_detail_fields(self,e,ui):
@@ -246,8 +280,8 @@ class DetailSelectionArmTests(unittest.TestCase):
             self.assertEqual(e.u.mem_read(ui+0x198,1)[0],tone)
             self.assertEqual(self.call(e,'m10v_detail_control',2,ui,(3<<8)|grain),1)
             self.assertEqual(self.journal['state'][14+slot*8],grain)
-        self.assertEqual(writes,[])
-        self.assertEqual(active,[27])
+        self.assertEqual(writes,[25,26])
+        self.assertEqual(active,[26])
 
     def test_previous_fn_handoff_is_not_inherited_by_reused_native_detail_allocation(self):
         e,c,ui,event,active,writes=self.selection_machine()

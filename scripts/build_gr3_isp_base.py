@@ -68,7 +68,7 @@ def build_isp_base(base,appended_slots=False,adj_preview=False):
         patches.append({'address':0x536de130,'expected':0xe5d4300b,'entry':at})
         at=base+len(image)
         entries['live_ctor']=at
-        image.extend(assembly('mov r3,#0;str r3,[r4,#0x210];.word 0xe89da818',at))
+        image.extend(assembly('mov r3,#0;str r3,[r4,#0x210];str r3,[r4,#0x214];.word 0xe89da818',at))
         patches.append({'address':0x536de408,'expected':0xe89da818,'entry':at})
         patches.append({'address':0x536f032c,'expected':0xe3a00e21,'replacement':0xe3000218})
     return bytes(image), {'schema':'m10v-gr3-isp-base/v3' if adj_preview else 'm10v-gr3-isp-base/v2', 'base':base,

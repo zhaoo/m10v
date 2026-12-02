@@ -1,5 +1,6 @@
 #include "m10v_save_trace.h"
 #include "m10v_debug.h"
+#include "m10v_dng_capture.h"
 #if M10V_TORN_ENABLED
 #include "m10v_torn_overlay.h"
 #endif
@@ -50,6 +51,17 @@ void m10v_lifecycle_phase(uint32_t context,uint32_t event,uint32_t result){
  /* Submit-return must not delay reaching the original encode wait. Flush
   * only on this existing capture worker's pre-submit and post-wait borders. */
  if(event==191||event==194)return;
+#if M10V_DNG_CAPTURE && (M10V_DEBUG_MODE || M10V_CONTROLS_TRACE_ONLY)
+ if(event==190&&result!=0&&recipe<=0x80000000u-M10V_SAVE_RECIPE_EXTENDED_BYTES&&
+    *(const uint32_t *)(uintptr_t)(recipe+M10V_SAVE_RECIPE_BYTES)==M10V_SAVE_TRACE_MAGIC){
+  const m10v_dng_capture_shot *d=(const void *)(uintptr_t)(recipe+M10V_DNG_CAPTURE_OFFSET);
+  if(d->magic==M10V_DNG_CAPTURE_MAGIC&&d->owner==recipe&&d->phase!=M10V_DNG_BYPASS){
+   const uint32_t facts[3][5]={{431,recipe,0,d->phase,d->body},
+    {431,recipe,1,d->generation,d->reserve_bytes},{431,recipe,2,(uint32_t)d->result,d->stock_si}};
+   m10v_debug_batch(&facts[0][0],3);
+  }
+ }
+#endif
  uint32_t records[M10V_SAVE_TRACE_CAPACITY][5];
  uint32_t count=m10v_save_trace_recipe_take(recipe,&records[0][0],M10V_SAVE_TRACE_CAPACITY);
  if(count)m10v_debug_batch(&records[0][0],count);

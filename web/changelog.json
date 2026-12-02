@@ -2,6 +2,22 @@
   "schema": "m10v-changelog/v1",
   "releases": [
     {
+      "version": "2026.12.02.1",
+      "date": "2026-12-02",
+      "title": "GR III R25：独立白平衡与 DNG 滤镜控制",
+      "changes": [
+        "恢复 ADJ 光标移动立即切换滤镜，Fn 调整当前卷，修复裁切蒙版闪烁。",
+        "扩展胶卷支持独立高低调、对比度、饱和度、锐度和清晰度；各卷独立保存最终白平衡偏移，沿用原厂交互。",
+        "修复调参卡顿、画面闪烁与白平衡确认返回死机。",
+        "新增全局“DNG滤镜”，默认关闭：DNG 保留原厂白平衡与预览，JPEG 和机身取景继续使用滤镜。",
+        "发布已验收 R25 正式完整包，沿用同一相机运行体并保留必要日志，配套 R9 菜单与 GRemote 1.2.15。"
+      ],
+      "notice": "用户已确认本次 GR III R25 测试包全部正常。正式包逐字节保留已验收固件、服务及资源；RAW+JPEG关闭DNG滤镜需额外原厂处理，不编造耗时数据。App Live 延续不可用。",
+      "commit": null,
+      "evidence": "current",
+      "evidence_url": null
+    },
+    {
       "version": "2026.11.25.3",
       "date": "2026-11-25",
       "title": "同步 R20 正式版本与发布记录",
@@ -10,9 +26,9 @@
         "补齐历史发布证据链接，保留服务器编译大小兼容及严格内存校验。"
       ],
       "notice": "仅发布记录调整，正式完整包内容不变。",
-      "commit": null,
-      "evidence": "current",
-      "evidence_url": null
+      "commit": "14b0d9b1cf46e33a423b65d6c7155ae48539f383",
+      "evidence": "deployment",
+      "evidence_url": "https://github.com/zhaoo/m10v/actions/runs/45456287204"
     },
     {
       "version": "2026.11.25.2",

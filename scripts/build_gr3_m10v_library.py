@@ -137,6 +137,7 @@ def link_object(elf, base, externals=None, prefix='m10v_library_', additional_ex
             else: raise ValueError('unsupported ARM relocation: ' + str(kind))
             struct.pack_into('<I', image, out_at, word)
     required = {
+        'm10v_adjust_isp_': {'m10v_adjust_isp_parameters','m10v_adjust_isp_clear','m10v_adjust_isp_freeze','m10v_adjust_isp_live','m10v_adjust_isp_white_balance'},
         'm10v_c41_': {'m10v_c41_native_data'},
         'm10v_leica_': {'m10v_leica_native_data'},
         'm10v_leica_adj_': {'m10v_leica_adj_icon_decode'},
@@ -193,6 +194,7 @@ def link_object(elf, base, externals=None, prefix='m10v_library_', additional_ex
         'm10v_sd_previous_hash': {'m10v_sd_previous_hash'},
         'm10v_sd_camera_': {'m10v_sd_camera_directory_extent','m10v_sd_camera_directory_item','m10v_sd_camera_directory_install','m10v_sd_camera_item','m10v_sd_camera_install','m10v_sd_camera_custom_record','m10v_sd_camera_custom_name','m10v_sd_camera_catalog_name'},
         'm10v_debug_': {'m10v_debug_log','m10v_debug_batch'},
+        'm10v_wb_': {'m10v_wb_'+n for n in ('init','dispose','factory','open','ready','enter','leave','event','mode','pad','label','move_ba','move_gm','is_custom','is_kelvin','is_transfer','accept','cancel','finish','axis')},
         'm10v_settings_': {'m10v_settings_open','m10v_settings_key','m10v_settings_catalog_tap'},
         'm10v_settings_view_': {'m10v_settings_view_create','m10v_settings_view_draw','m10v_settings_view_destroy'},
         'm10v_settings_controller_': {'m10v_settings_controller_card_directory','m10v_settings_controller_owner_size','m10v_settings_controller_top_ctor','m10v_settings_controller_top_dtor','m10v_settings_controller_destroy','m10v_settings_controller_factory','m10v_settings_controller_ready','m10v_settings_controller_enter','m10v_settings_controller_key','m10v_settings_controller_key_route'},
@@ -208,6 +210,11 @@ def link_object(elf, base, externals=None, prefix='m10v_library_', additional_ex
         'm10v_adj_extra_camera_': {'m10v_adj_extra_camera_'+n for n in ('init','dispose','load','assign','refresh','after_route_leave','retire','suspend','event','slot_type','initial_render','enter','trace_keys','trace_aux_key','trace_touch','trace_canvas','trace_timer','trace_area','trace_rect','trace_layout','trace_children','trace_invalidate','trace_finish','trace_primary','trace_fallback','trace_list','trace_frame','trace_selection','trace_title','trace_detail','trace_footer','virtual_focus','detail_cursor','lever_pending',*(f'touch{i}' for i in range(5)))},
         'm10v_isp_effects_': {'m10v_isp_effects_defaults','m10v_isp_effects_validate','m10v_isp_effects_encode','m10v_isp_effects_decode','m10v_isp_effects_select_newest','m10v_isp_effects_resolve_snapshot','m10v_isp_effects_enabled','m10v_isp_effects_strength','m10v_isp_effects_set_enabled','m10v_isp_effects_set_strength'},
         'm10v_isp_effects_camera_': {'m10v_isp_effects_camera_init','m10v_isp_effects_camera_refresh','m10v_isp_effects_camera_save','m10v_isp_effects_camera_snapshot','m10v_isp_effects_camera_imprint_snapshot'},
+        'm10v_dng_filter_': {'m10v_dng_filter_'+n for n in ('default','encode','decode','pack','select')},
+        'm10v_dng_filter_store_': {'m10v_dng_filter_store_'+n for n in ('value','load','save')},
+        'm10v_dng_filter_camera_': {'m10v_dng_filter_camera_'+n for n in ('init','refresh','value','status','save')},
+        'm10v_dng_plan_': {'m10v_dng_plan_build'},
+        'm10v_dng_capture_': {'m10v_dng_capture_'+n for n in ('prepare','resource_size','attach','stock','encoded','select','metadata','canonical')},
         'm10v_isp_effects_shot_': {'m10v_isp_effects_shot_'+n for n in ('reserve','freeze','read','plan','complete','fail','stock_query','unavailable')},
         'm10v_isp_effects_pipeline_': {'m10v_isp_effects_pipeline_'+n for n in ('settings','workspace','execute','encoder_admit')},
         'm10v_isp_effect_transfer_plan': {'m10v_isp_effect_transfer_plan','m10v_isp_effect_transfer_plan_format'},
@@ -231,7 +238,7 @@ def build(out_dir, base=0x540b6000, initial_state_hex=None, debug_mode=False, de
         from scripts.build_gr3_companion_owner import identity_flags
         companion_flags=identity_flags(companion_identity)
         if not (camera_model=='gr3' and sd_library and film_library and live_color and appended_slots and native_color and native_grain and recipe_snapshot and lifecycle_trace):raise ValueError('companion requires GR III ten-slot native owned pipeline')
-    if type(roll_device)is not bool or (roll_device and not (companion and pure_isp_effects and base>=0x540be000)):
+    if type(roll_device)is not bool or (roll_device and not (companion and pure_isp_effects and base>=0x540bc000)):
         raise ValueError('digital roll requires the GR III companion menu and native pipeline')
     if type(live_native) is not bool or (live_native and not roll_device):
         raise ValueError('Live native requires explicit GR III roll device')
@@ -250,11 +257,15 @@ def build(out_dir, base=0x540b6000, initial_state_hex=None, debug_mode=False, de
     halo_flags=['-DM10V_UNIVERSAL_HALATION=1'] if universal_halation else []
     photo_recipe=camera_model=='gr3' and appended_slots and pure_isp_effects and companion
     compile_flags=FLAGS+companion_flags+(['-DM10V_PRESERVE_EXISTING=1'] if preserve_existing else [])+halo_flags+(['-DM10V_APPENDED_SLOTS=1'] if appended_slots else [])
+    if photo_recipe:compile_flags+=['-DM10V_FILM_ADJUST=1']
     render_flags=RENDER_FLAGS+halo_flags+(['-DM10V_APPENDED_SLOTS=1'] if appended_slots else [])
     raw_development=pure_isp_effects and sd_library and appended_slots
     camera_extensions = pure_isp_effects and sd_library and appended_slots
     menu_hub = camera_model=='gr3' and camera_extensions and (debug_mode or roll_device)
-    half_pair_enabled=bool(camera_model=='gr3' and base>=0x540be000 and film_library and sd_library and recipe_snapshot and lifecycle_trace)
+    dng_capture=bool(menu_hub and photo_recipe)
+    dng_flags=[f'-DM10V_DNG_CAPTURE={int(dng_capture)}',f'-DM10V_DNG_CAPTURE_OFFSET={hex(0x57f8 if torn_overlay else 0x57d8)}']
+    compile_flags+=dng_flags;render_flags+=dng_flags
+    half_pair_enabled=bool(camera_model=='gr3' and base>=0x540bc000 and film_library and sd_library and recipe_snapshot and lifecycle_trace)
     pair_flags=[f'-DM10V_HALF_PAIR_ENABLED={int(half_pair_enabled)}']
     native_owned=bool(native_color and native_grain and recipe_snapshot and lifecycle_trace)
     leica_native=camera_model=='gr3' and native_owned and film_library and sd_library
@@ -468,6 +479,7 @@ def build(out_dir, base=0x540b6000, initial_state_hex=None, debug_mode=False, de
         if pure_isp_effects:camera_externals['m10v_isp_effects_camera_read_legacy']=camera_base
         camera_exports=tuple('m10v_camera_library_'+n for n in ('custom_hash','save_box','reload_box','adj_tone','adj_tone_set','detail_stage','detail_claim','box_path','box_id')) if photo_recipe else ()
         if pure_isp_effects:camera_exports+=('m10v_camera_library_grain',)
+        if photo_recipe:camera_exports+=('m10v_camera_library_adjustments','m10v_camera_library_adjust')
         if roll_device:camera_exports+=('m10v_camera_library_roll_prepare','m10v_camera_library_roll_preview')
         camera, camera_symbols = link_object(camera_obj.read_bytes(), camera_base, camera_externals, 'm10v_camera_library_',additional_exports=camera_exports+(('m10v_camera_library_commit_snapshot','m10v_camera_library_read_current') if companion else ()))
         image += bytes(camera_base - base - len(image)) + camera
@@ -568,6 +580,23 @@ def build(out_dir, base=0x540b6000, initial_state_hex=None, debug_mode=False, de
             debug_base=(base+len(image)+15)&~15
             debug,debug_symbols=link_object(debug_obj.read_bytes(),debug_base,prefix='m10v_debug_')
             image+=bytes(debug_base-base-len(image))+debug;symbols.update(debug_symbols)
+        if menu_hub and photo_recipe:
+            for name,prefix in (('policy','m10v_dng_filter_'),('store','m10v_dng_filter_store_'),
+                                ('camera','m10v_dng_filter_camera_')):
+                dng_obj=folder/('dng-'+name+'.o')
+                subprocess.run([compiler,*compile_flags,*control_debug_flags,'-c',
+                    str(ROOT/f'native/gr3/m10v_dng_filter_{name}.c'),'-o',str(dng_obj)],check=True,capture_output=True)
+                dng_base=(base+len(image)+15)&~15
+                dng_code,dng_symbols=link_object(dng_obj.read_bytes(),dng_base,symbols,prefix)
+                image+=bytes(dng_base-base-len(image))+dng_code;symbols.update(dng_symbols)
+        dng_capture_report=None
+        if dng_capture:
+            for name,prefix in (('plan','m10v_dng_plan_'),('capture','m10v_dng_capture_')):
+                obj=folder/('dng-'+name+'.o')
+                subprocess.run([compiler,*compile_flags,'-Oz','-c',str(ROOT/f'native/gr3/m10v_dng_{name}.c'),'-o',str(obj)],check=True,capture_output=True)
+                at=(base+len(image)+15)&~15
+                part,entries=link_object(obj.read_bytes(),at,symbols,prefix)
+                image+=bytes(at-base-len(image))+part;symbols.update(entries)
         lifecycle_report=None
         if lifecycle_trace:
             from scripts.build_gr3_save_trace import build as build_save_trace
@@ -575,13 +604,18 @@ def build(out_dir, base=0x540b6000, initial_state_hex=None, debug_mode=False, de
             stock_path=folder/'capture-original-rtos.bin';stock_path.write_bytes(stock)
             trace_base=(base+len(image)+15)&~15
             trace,owner_report=build_save_trace(out/'save-trace',trace_base,rtos=stock_path,
-                                               border_debug=border_enabled and capture_debug,pure_isp_effects=pure_isp_effects,torn_overlay=torn_overlay)
+                                               border_debug=border_enabled and capture_debug,pure_isp_effects=pure_isp_effects,torn_overlay=torn_overlay,dng_capture=dng_capture)
             image+=bytes(trace_base-base-len(image))+trace;symbols.update(owner_report['exports'])
             phase_obj=folder/'lifecycle.o'
             subprocess.run([compiler,*compile_flags,*capture_debug_flags,'-c',str(ROOT/'native/gr3/m10v_capture_lifecycle.c'),'-o',str(phase_obj)],check=True,capture_output=True)
             phase_base=(base+len(image)+15)&~15
             phase,phase_symbols=link_object(phase_obj.read_bytes(),phase_base,symbols,'m10v_lifecycle_')
             image+=bytes(phase_base-base-len(image))+phase;symbols.update(phase_symbols)
+            if dng_capture:
+                from scripts.build_gr3_dng_capture import build as build_dng_capture
+                at=(base+len(image)+15)&~15
+                part,dng_capture_report=build_dng_capture(capture_stock_rtos(),at,symbols,recipe_offset=0x57f8 if torn_overlay else 0x57d8)
+                image+=bytes(at-base-len(image))+part
             from scripts.build_gr3_capture_lifecycle import build_hooks
             hook_base=(base+len(image)+15)&~15
             hook,phase_report=build_hooks(hook_base,symbols['m10v_lifecycle_phase'])
@@ -595,6 +629,9 @@ def build(out_dir, base=0x540b6000, initial_state_hex=None, debug_mode=False, de
                 image+=bytes(file_base-base-len(image))+file_code
                 file_patches=file_report['patches']
             lifecycle_report={'owner':owner_report,'jpeg':phase_report,'file':file_report,'patches':owner_report['patches']+phase_report['patches']+file_patches,'filesystem_flush':'owned capture borders and actual Store handler post-return sink','buffer_policy_changed':False}
+            if dng_capture_report:
+                lifecycle_report['dng_capture']=dng_capture_report
+                lifecycle_report['patches']+=dng_capture_report['patches']
             if save_chain_trace:
                 from scripts.build_gr3_module_dispatch_trace import build as build_module_trace
                 module_base=(base+len(image)+15)&~15
@@ -616,7 +653,7 @@ def build(out_dir, base=0x540b6000, initial_state_hex=None, debug_mode=False, de
                     image+=bytes(leica_base-base-len(image))+leica_code
                     symbols.update(leica_symbols)
                 snapshot_base=(base+len(image)+15)&~15
-                snapshot_code,snapshot_report=build_recipe_color(out/'recipe-snapshot',stock,symbols,owner_report,snapshot_base,observer=not native_color,producer_snapshot=True,native_color=native_color,native_grain=native_grain,external_noise=False,live_color=live_color,shared_hdf=hdf_enabled,appended_slots=appended_slots,border_snapshot=border_enabled,pure_isp_effects=pure_isp_effects,four_looks_native=camera_model=='gr3' and native_owned,raw_development=raw_development,torn_overlay=torn_overlay,leica_native=leica_native,photo_recipe_identity=companion_identity if photo_recipe else None,roll_device=roll_device)
+                snapshot_code,snapshot_report=build_recipe_color(out/'recipe-snapshot',stock,symbols,owner_report,snapshot_base,observer=not native_color,producer_snapshot=True,native_color=native_color,native_grain=native_grain,external_noise=False,live_color=live_color,shared_hdf=hdf_enabled,appended_slots=appended_slots,border_snapshot=border_enabled,pure_isp_effects=pure_isp_effects,four_looks_native=camera_model=='gr3' and native_owned,raw_development=raw_development,torn_overlay=torn_overlay,leica_native=leica_native,photo_recipe_identity=companion_identity if photo_recipe else None,roll_device=roll_device,dng_capture=dng_capture)
                 image+=bytes(snapshot_base-base-len(image))+snapshot_code;symbols.update(snapshot_report['exports'])
                 lifecycle_report['snapshot']=snapshot_report
                 lifecycle_report['patches']+=snapshot_report['patches']
@@ -678,7 +715,7 @@ def build(out_dir, base=0x540b6000, initial_state_hex=None, debug_mode=False, de
         companion_report=None
         if companion:
             from scripts.build_gr3_companion_owner import build_companion_owner
-            companion_features={'ab':ab_enabled,'hdf':bool(hdf_enabled),'border':border_enabled,'isp':pure_isp_effects,'zoom':custom_zoom,'aspect':base>=0x540be000,'torn':torn_overlay,'wb':photo_recipe}
+            companion_features={'ab':ab_enabled,'hdf':bool(hdf_enabled),'border':border_enabled,'isp':pure_isp_effects,'zoom':custom_zoom,'aspect':base>=0x540bc000,'torn':torn_overlay,'wb':photo_recipe}
             if roll_device:companion_features['roll']=True
             if live_native:companion_features['live']=True
             remote_names=['m10v_settings_controller_remote_'+n for n in ['busy','ab_read','ab_write','aspect_read','aspect_write']]
@@ -704,16 +741,17 @@ def build(out_dir, base=0x540b6000, initial_state_hex=None, debug_mode=False, de
         # r1 for the EABI *divmod variants. Keep compiler-rt out of the image.
         menu_math={'__aeabi_uidiv':0x5313d850,'__aeabi_uidivmod':0x5313d86c,
                    '__aeabi_idiv':0x5313d884,'__aeabi_idivmod':0x5313d8a4} if menu_hub else {}
-        extra_owner_bytes = (0x74c0 if menu_hub else 0x6e00 if torn_overlay else 0x6d00) if camera_extensions else 0
+        wb_report=None
+        extra_owner_bytes = (0x76e0 if menu_hub and photo_recipe else 0x74c0 if menu_hub else 0x6e00 if torn_overlay else 0x6d00) if camera_extensions else 0
         control_flags = ['-DM10V_GUIDES_CAMERA=1','-DM10V_ADJ_EXTRA_CAMERA=1',
             '-DM10V_GUIDES_OWNER_OFFSET=0x6600','-DM10V_ADJ_EXTRA_OWNER_OFFSET=0x6500',
             '-DM10V_ADJ_EXTRA_HDF='+str(int(bool(hdf_enabled))),
-            '-DM10V_GUIDES_ASPECT='+str(int(base>=0x540be000))] if camera_extensions else []
+            '-DM10V_GUIDES_ASPECT='+str(int(base>=0x540bc000))] if camera_extensions else []
         control_flags += ['-DM10V_CAMERA_GR3X='+str(int(camera_model=='gr3x'))]
         if sd_library:
             from scripts.build_gr3_zoom import build as build_zoom
             zoom_base=(base+len(image)+15)&~15
-            zoom_code,zoom_report=build_zoom(zoom_base,capture_stock_rtos(),aspect=base>=0x540be000,seed=zoom_seed,debug_log=symbols['m10v_debug_log'] if debug_mode else None,camera_model=camera_model,companion=companion,menu_snapshot=menu_hub)
+            zoom_code,zoom_report=build_zoom(zoom_base,capture_stock_rtos(),aspect=base>=0x540bc000,seed=zoom_seed,debug_log=symbols['m10v_debug_log'] if debug_mode else None,camera_model=camera_model,companion=companion,menu_snapshot=menu_hub)
             zoom_report['enabled']=custom_zoom
             image+=bytes(zoom_base-base-len(image))+zoom_code
             symbols.update(zoom_report['symbols'])
@@ -811,6 +849,19 @@ def build(out_dir, base=0x540b6000, initial_state_hex=None, debug_mode=False, de
                     menu_runtime_base,symbols,'__aeabi_',additional_exports=('memcpy','memset'))
                 image+=bytes(menu_runtime_base-base-len(image))+menu_runtime
                 symbols.update(menu_runtime_symbols)
+            if photo_recipe and menu_hub:
+                from scripts.build_gr3_film_wb import build_hooks as wb_hooks,SCOPED
+                wb_obj=folder/'film-wb.o'
+                subprocess.run([compiler,*menu_compile_flags,*control_debug_flags,'-DM10V_PHOTO_RECIPE=1','-c',str(ROOT/'native/gr3/m10v_film_wb.c'),'-o',str(wb_obj)],check=True,capture_output=True)
+                wb_base=(base+len(image)+15)&~15
+                provisional,wb_symbols=link_object(wb_obj.read_bytes(),wb_base,{**symbols,**{'m10v_wb_stock_'+n:wb_base for n in SCOPED}},'m10v_wb_')
+                wb_hook_base=(wb_base+len(provisional)+15)&~15
+                wb_code,wb_report=wb_hooks(wb_hook_base,capture_stock_rtos(),wb_symbols)
+                wb_runtime,wb_symbols=link_object(wb_obj.read_bytes(),wb_base,{**symbols,**wb_report['exports']},'m10v_wb_')
+                if len(wb_runtime)!=len(provisional) or len(wb_runtime)+len(wb_code)>8192:raise ValueError('WB component allocation differs')
+                image+=bytes(wb_base-base-len(image))+wb_runtime
+                image+=bytes(wb_hook_base-base-len(image))+wb_code;symbols.update(wb_symbols)
+                wb_report.update(base=wb_base,bytes=wb_hook_base+len(wb_code)-wb_base,stock_exports=wb_report['exports'],exports=wb_symbols)
             controller_obj=folder/'settings-controller.o'
             subprocess.run([compiler,*menu_compile_flags,*control_debug_flags,*border_flags,*pair_flags,*control_flags,f'-DM10V_AB_ENABLED={int(ab_enabled)}',f'-DM10V_PHOTO_RECIPE={int(photo_recipe)}','-DM10V_LIVE_COLOR='+str(int(owner_cache)),'-c',str(ROOT/'native/gr3/m10v_settings_controller.c'),'-o',str(controller_obj)],check=True,capture_output=True)
             start=(base+len(image)+15)&~15
@@ -864,10 +915,10 @@ def build(out_dir, base=0x540b6000, initial_state_hex=None, debug_mode=False, de
         detail_compile_flags=['-Os' if flag=='-Oz' else flag for flag in compile_flags] if controls_only else compile_flags
         subprocess.run([compiler,*detail_compile_flags,*control_debug_flags,f'-DM10V_PHOTO_RECIPE={int(photo_recipe)}','-c',str(ROOT/'native/gr3/m10v_detail.c'),'-o',str(detail_obj)],check=True,capture_output=True)
         detail_base=(base+len(image)+15)&~15
-        provisional,detail_symbols=link_object(detail_obj.read_bytes(),detail_base,{**symbols,'m10v_detail_open_original':detail_base,**{n:detail_base for n in ['m10v_detail_tables','m10v_detail_common_tables','m10v_detail_red_tables','m10v_detail_phoenix_tables','m10v_detail_charmera_tables','m10v_detail_pixel_tables']}},'m10v_detail_')
+        provisional,detail_symbols=link_object(detail_obj.read_bytes(),detail_base,{**symbols,'m10v_detail_open_original':detail_base,**{n:detail_base for n in ['m10v_detail_tables','m10v_detail_common_tables','m10v_detail_red_tables','m10v_detail_phoenix_tables','m10v_detail_charmera_tables','m10v_detail_pixel_tables','m10v_detail_mono_tables']}},'m10v_detail_')
         shims_base=(detail_base+len(provisional)+15)&~15
-        shims,detail_report=build_detail(shims_base,{**symbols,**detail_symbols},sd_library=sd_library,appended_slots=appended_slots,native_grain=native_grain,universal_halation=universal_halation,per_film_effects=pure_isp_effects,shared_lists=menu_hub)
-        detail,detail_symbols=link_object(detail_obj.read_bytes(),detail_base,{**symbols,'m10v_detail_open_original':detail_report['entries']['adj_fn_original'],'m10v_detail_tables':detail_report['tables'],'m10v_detail_common_tables':detail_report['variant_tables']['common'],'m10v_detail_red_tables':detail_report['variant_tables']['red'],'m10v_detail_phoenix_tables':detail_report['variant_tables']['phoenix'],'m10v_detail_charmera_tables':detail_report['variant_tables']['charmera'],'m10v_detail_pixel_tables':detail_report['variant_tables']['pixel']},'m10v_detail_')
+        shims,detail_report=build_detail(shims_base,{**symbols,**detail_symbols},sd_library=sd_library,appended_slots=appended_slots,native_grain=native_grain,universal_halation=universal_halation,per_film_effects=pure_isp_effects,shared_lists=menu_hub,five_controls=photo_recipe,per_film_wb=bool(wb_report))
+        detail,detail_symbols=link_object(detail_obj.read_bytes(),detail_base,{**symbols,'m10v_detail_open_original':detail_report['entries']['adj_fn_original'],'m10v_detail_tables':detail_report['tables'],'m10v_detail_common_tables':detail_report['variant_tables']['common'],'m10v_detail_red_tables':detail_report['variant_tables']['red'],'m10v_detail_phoenix_tables':detail_report['variant_tables']['phoenix'],'m10v_detail_charmera_tables':detail_report['variant_tables']['charmera'],'m10v_detail_pixel_tables':detail_report['variant_tables']['pixel'],**({'m10v_detail_mono_tables':detail_report['variant_tables']['mono']} if photo_recipe else {})},'m10v_detail_')
         image+=bytes(detail_base-base-len(image))+detail
         image+=bytes(shims_base-base-len(image))+shims
         symbols.update(detail_symbols)
@@ -886,7 +937,7 @@ def build(out_dir, base=0x540b6000, initial_state_hex=None, debug_mode=False, de
         (out / 'm10v-library-menu-arm.o').write_bytes(menu_obj.read_bytes())
         if appended_slots:
             tone_obj=folder/'tone-menu.o'
-            subprocess.run([compiler,*compact_control_flags,f'-DM10V_NATIVE_BASE={base}u',f'-DM10V_PHOTO_RECIPE={int(photo_recipe)}','-c',str(ROOT/'native/gr3/m10v_tone_menu.c'),'-o',str(tone_obj)],check=True,capture_output=True)
+            subprocess.run([compiler,*compact_control_flags,*control_debug_flags,f'-DM10V_NATIVE_BASE={base}u',f'-DM10V_PHOTO_RECIPE={int(photo_recipe)}','-c',str(ROOT/'native/gr3/m10v_tone_menu.c'),'-o',str(tone_obj)],check=True,capture_output=True)
             tone_base=(base+len(image)+15)&~15
             tone_code,tone_symbols=link_object(tone_obj.read_bytes(),tone_base,{**symbols,**menu_math} if roll_device else symbols,'m10v_tone_menu_',additional_exports=('m10v_tone_menu_adj_confirm',) if photo_recipe else ())
             image+=bytes(tone_base-base-len(image))+tone_code;symbols.update(tone_symbols)
@@ -1007,6 +1058,9 @@ def build(out_dir, base=0x540b6000, initial_state_hex=None, debug_mode=False, de
             texts[939-786]='方向键选择 OK启停 Fn设置 MENU返回'
             texts[940-786]=texts[939-786]
             texts[991-786]='滤镜快切'
+            if photo_recipe:
+                if texts[1236-786]:raise ValueError('WB caption overlaps resource')
+                texts[1236-786]='白平衡偏移'
         last_resource=786+len(texts)-1
         if sd_library:
             from scripts.generate_m10v_card_captions import resource as caption_resource
@@ -1135,6 +1189,8 @@ def build(out_dir, base=0x540b6000, initial_state_hex=None, debug_mode=False, de
             '            mov r1,#193\n            mov r2,#0\n            bl m10v_lifecycle_phase\n            mov r0,r4\n            bl m10v_capture_library\n            mov r2,r0\n            mov r0,r4\n            mov r1,#194\n            bl m10v_lifecycle_phase\n            mov r0,r4\n            mov r1,#190\n            mov r2,#0\n            bl m10v_lifecycle_phase' if lifecycle_trace else '            bl m10v_capture_library'))
         if half_pair_enabled:
             chain_asm.write_text(chain_asm.read_text().replace('            ldm sp,{r0,r1}', '            mov r0,r4\n            bl m10v_half_pair_camera\n            ldm sp,{r0,r1}'))
+        if dng_capture:
+            chain_asm.write_text(chain_asm.read_text().replace('            mov r0,r4', '            sub r0,r4,#0x900\n            sub r0,r0,#0xb8\n            bl m10v_dng_capture_stock\n            cmp r0,#0\n            bne .Ldng_stock\n            mov r0,r4',1).replace('            ldm sp,{r0,r1}', '.Ldng_stock:\n            ldm sp,{r0,r1}'))
         subprocess.run([compiler, *compile_flags, '-c', str(chain_asm), '-o', str(chain_obj)], check=True, capture_output=True)
         chain_base = (base + len(image) + 15) & ~15
         chain, chain_symbols = link_object(chain_obj.read_bytes(), chain_base, symbols, 'm10v_chain_')
@@ -1159,7 +1215,7 @@ def build(out_dir, base=0x540b6000, initial_state_hex=None, debug_mode=False, de
         aspect_icon_first = 855 if focal_icons else 782
         old_icon_count = aspect_icon_first+2
         old_descriptor_count=113+int(focal_icons)
-        half_frame=bool(camera_model=='gr3' and base>=0x540be000)
+        half_frame=bool(camera_model=='gr3' and base>=0x540bc000)
         half_pixels=(ROOT/'native/gr3/m10v_half_frame_icon.rgba').read_bytes() if half_frame else b''
         if half_frame and len(half_pixels)!=9600:raise ValueError('half-frame icon extent differs')
         icon_count = 891+4*int(leica_native)
@@ -1431,7 +1487,7 @@ def build(out_dir, base=0x540b6000, initial_state_hex=None, debug_mode=False, de
         border_base=(base+len(image)+15)&~15
         border_code,border_component=build_border_runtime(border_base,capture_stock_rtos(camera_model),
             {name:symbols[name] for name in REUSED},camera_model=camera_model,enabled=True,
-            out_dir=out/'border-runtime',compact_guard=bool(controls_only),trace_log=symbols['m10v_debug_log'] if half_pair_enabled and capture_debug else 0)
+            out_dir=out/'border-runtime',compact_guard=bool(controls_only),dng_capture_offset=(0x57f8 if torn_overlay else 0x57d8) if dng_capture else 0,trace_log=symbols['m10v_debug_log'] if half_pair_enabled and capture_debug else 0)
         image+=bytes(border_base-base-len(image))+border_code
         symbols.update(border_component['symbols'])
         # Redirect only the owned chain's single capture-library call. The
@@ -1491,6 +1547,11 @@ def build(out_dir, base=0x540b6000, initial_state_hex=None, debug_mode=False, de
                 raw=asset_bytes[offset:offset+asset['length']]
                 if asset['name'].startswith('rainbow_') and asset['name'].endswith('_y_neg_nv12'):
                     if len(raw)!=1536 or any(raw):raise ValueError('rainbow zero surface differs')
+                    if photo_recipe:
+                        alias=compact.find(raw)
+                        if alias<0 or alias&63:raise ValueError('immutable zero surface alias differs')
+                        asset['offset']=alias
+                        continue
                     if zero_offset is not None:
                         asset['offset']=zero_offset
                         continue
@@ -1498,12 +1559,22 @@ def build(out_dir, base=0x540b6000, initial_state_hex=None, debug_mode=False, de
                 asset['offset']=len(compact)
                 compact.extend(raw)
             saved=len(asset_bytes)-len(compact)
-            if saved!=10752 or sha(compact)!='4fdb5debedc498e683ec219293a645c58bd74fbfb73987c600898cbbf70e78ec':
+            expected_saved=12288 if photo_recipe else 10752
+            expected_hash='f3ea03e2eb934f8a3d01e3955eb6b69d6155a607ae76b5525b9cbdacd3141efb' if photo_recipe else '4fdb5debedc498e683ec219293a645c58bd74fbfb73987c600898cbbf70e78ec'
+            if saved!=expected_saved or sha(compact)!=expected_hash:
                 raise ValueError('compact texture identity differs')
             asset_base+=saved
             asset_bytes=bytes(compact)
             packed.update(blob_length=len(compact),blob_sha256=sha(compact))
         from scripts.build_gr3_film_imprints import build as build_imprints
+        if menu_hub and photo_recipe:
+            from scripts.gr3_immutable_overlap import pack_immutable
+            old_length=len(asset_bytes)
+            packed,asset_bytes=pack_immutable(packed,asset_bytes)
+            contract=json.loads((ROOT/'native/gr3/isp-texture-overlap.json').read_text())
+            asset_base+=old_length-len(asset_bytes)
+            if asset_base!=contract['base'] or sha(asset_bytes)!=contract['blob_sha256'] or packed['assets']!=contract['assets']:
+                raise ValueError('DNG immutable overlap contract differs')
         imprint_manifest,imprint_bytes=build_imprints(texture_dir/'imprints')
         imprint_base=asset_base+len(asset_bytes)
         fields=[dict(base=imprint_base+a['offset'],bytes=a['length'],width=a['width'],height=a['height'],stride=a['stride']) for a in imprint_manifest['assets']]
@@ -1559,7 +1630,7 @@ def build(out_dir, base=0x540b6000, initial_state_hex=None, debug_mode=False, de
             'expected':struct.unpack('<I',bytes.fromhex(query_source['expected_hex']))[0],
             'replacement':struct.unpack('<I',bytes.fromhex(query_source['replacement_hex']))[0],
             'target':query_source['entry'],'name':'pure ISP workspace query'}
-        pure_report={'enabled':True,'scope':'per-film','recipe_bytes':0x57f8 if torn_overlay else 0x57d8,'shot_offset':0x5778,'shot_bytes':96,
+        pure_report={'enabled':True,'scope':'per-film','recipe_bytes':(0x57f8 if torn_overlay else 0x57d8)+(0x600 if dng_capture else 0),'shot_offset':0x5778,'shot_bytes':96,
             'menu_resource_ids':list(range(1163,1186)),
             'runtime_assets':{'base':asset_base,'bytes':len(asset_bytes),'sha256':sha(asset_bytes),'manifest':packed},
             'imprint':{'enabled':True,'scope':'global','initial_style':0,'menu_resource_ids':list(range(1203,1211)),
@@ -1671,6 +1742,18 @@ def build(out_dir, base=0x540b6000, initial_state_hex=None, debug_mode=False, de
     if texture_neon:manifest['experimental_capture']['texture_neon']=True
     extra_sources=['native/gr3/m10v_aspect_config.h','native/gr3/m10v_half_frame_icon.rgba','native/gr3/half-frame-icon.json','scripts/generate_gr3_half_frame_icon.py','native/gr3/m10v_aspect_icons.rgba','native/gr3/aspect-icons.json','scripts/generate_gr3_aspect_icons.py','native/gr3/m10v_film_color_candidates.h','native/gr3/isp-film-targets.json','scripts/build_gr3_isp_film_targets.py','native/gr3/m10v_spatial_accel.c','native/gr3/m10v_spatial_accel.h','native/gr3/m10v_save_trace.c','native/gr3/m10v_save_trace.h','native/gr3/m10v_capture_raw_lifetime.c','native/gr3/m10v_capture_raw_lifetime.h','scripts/build_gr3_save_trace.py','scripts/build_gr3_capture_lifecycle.py','native/gr3/m10v_capture_lifecycle.c','native/gr3/m10v_file_trace.c','scripts/build_gr3_file_trace.py']
     manifest['sources'].update({p:sha((ROOT/p).read_bytes()) for p in extra_sources})
+    manifest['sources'].update({p:sha((ROOT/p).read_bytes()) for p in ['native/gr3/m10v_film_adjustments.h','native/gr3/m10v_film_adjustments_camera.inc','native/gr3/m10v_film_adjustments_isp.inc','native/gr3/m10v_film_adjustments_isp.c']})
+    if photo_recipe:
+        manifest['film_adjustments']={'fields':['高低调','对比度','饱和度','锐度','清晰度'],'range':[-4,4],'native_neutral':4,'journal':'M10VT{box}{A,B}.BIN','record_bytes':236,'state_bytes':184,'si_extent':0x74340,'preview_profile_offset':4,'camera_tested':False}
+    if wb_report:
+        manifest['per_film_white_balance']=wb_report
+        manifest['sources'].update({p:sha((ROOT/p).read_bytes()) for p in ['native/gr3/m10v_film_wb.c','native/gr3/m10v_film_wb.h','scripts/build_gr3_film_wb.py','node/gr3-film-wb.mjs']})
+        manifest['dng_filter']={'label':'DNG滤镜','global':True,'default':False,
+            'owner_offset':0x76c0,'owner_bytes':0x20,'artwork_version':9,
+            'settings_ready':True,'pipeline_ready':True,'capture':dng_capture_report,'camera_tested':False}
+        dng_sources=[f'native/gr3/m10v_dng_filter_{n}.{ext}' for n in ('policy','store','camera') for ext in ('c','h')]
+        manifest['sources'].update({p:sha((ROOT/p).read_bytes()) for p in dng_sources+[f'native/gr3/m10v_dng_{n}.{e}' for n in ('plan','capture') for e in ('c','h')]+['scripts/build_gr3_dng_capture.py','scripts/build_gr3_dng_menu_art.py',
+            'scripts/gr3_immutable_overlap.py','native/gr3/isp-texture-overlap.json']})
     manifest['sources'].update({p:sha((ROOT/p).read_bytes()) for p in ['native/gr3/m10v_film_identity.h','native/gr3/m10v_recorded_film.h','native/gr3/m10v_unknown_film.rgba','node/gr3-sd-pre-square-art-contract.json']})
     if texture_neon:manifest['sources'].update({p:sha((ROOT/p).read_bytes()) for p in ['native/gr3/m10v_texture_accel.c','native/gr3/m10v_texture_accel.h','scripts/build_gr3_texture_accel.py']})
     if save_chain_trace:manifest['sources'].update({p:sha((ROOT/p).read_bytes()) for p in ['native/gr3/m10v_module_dispatch_trace.c','scripts/build_gr3_module_dispatch_trace.py','scripts/build_gr3_pool_release_trace.py']})

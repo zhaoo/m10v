@@ -56,14 +56,16 @@ class CropModuleOverflow(ValueError):
     """All allocation sections are immutable, but exceed the fixed crop slot."""
 
 
-def elf_image(data):
+def elf_image(data,module=MODULE):
+    if module not in (MODULE,0x540ba000):raise ValueError('unreviewed crop allocation')
+    end=module+0x2000
     if data[:7]!=b'\x7fELF\x01\x01\x01': raise ValueError('expected ARM ELF32')
     offset=struct.unpack_from('<I',data,32)[0]
     stride,count,names=struct.unpack_from('<HHH',data,46)
     sections=[struct.unpack_from('<10I',data,offset+i*stride) for i in range(count)]
     names_section=sections[names]
     section_names=data[names_section[4]:names_section[4]+names_section[5]]
-    image=bytearray(END-MODULE);last=0;symbols={};overflow=[]
+    image=bytearray(end-module);last=0;symbols={};overflow=[]
     # Validate every allocation before treating a failure as size-only. A
     # later writable section must never be hidden by an earlier overflow.
     for row in sections:
@@ -71,14 +73,14 @@ def elf_image(data):
         name=section_names[row[0]:].split(b'\0',1)[0].decode('ascii','replace')
         detail=(f'{name} type={row[1]} flags={row[2]:#x} '
                 f'range={row[3]:#x}..{row[3]+row[5]:#x} '
-                f'allowed={MODULE:#x}..{END:#x}')
-        if row[1]!=1 or row[2]&1 or row[3]<MODULE:
+                f'allowed={module:#x}..{end:#x}')
+        if row[1]!=1 or row[2]&1 or row[3]<module:
             raise ValueError('crop module has writable or out-of-range storage: '+detail)
-        if row[3]+row[5]>END:overflow.append(detail)
+        if row[3]+row[5]>end:overflow.append(detail)
     if overflow:raise CropModuleOverflow('crop module exceeds fixed readonly allocation: '+'; '.join(overflow))
     for row in sections:
         if row[2]&2 and row[5]:
-            start=row[3]-MODULE;stop=start+row[5]
+            start=row[3]-module;stop=start+row[5]
             image[start:stop]=data[row[4]:row[4]+row[5]];last=max(last,stop)
         if row[1]==2:
             strings=sections[row[6]];strings=data[strings[4]:strings[4]+strings[5]]
@@ -89,7 +91,8 @@ def elf_image(data):
     return bytes(image[:(last+3)&~3]),symbols
 
 
-def build_module(half_frame=True):
+def build_module(half_frame=True,module=MODULE):
+    if module not in (MODULE,0x540ba000):raise ValueError('unreviewed crop allocation')
     clang=os.environ.get('M10V_LLVM_CLANG') or shutil.which('clang')
     lld=os.environ.get('M10V_LLVM_LD') or shutil.which('ld.lld')
     if not lld:
@@ -98,7 +101,7 @@ def build_module(half_frame=True):
     with tempfile.TemporaryDirectory(prefix='m10v-crop-') as directory:
         directory=Path(directory)
         script=directory/'layout.ld'
-        script.write_text(f'SECTIONS {{ . = {MODULE}; .text : {{ *(.text*) }} .rodata : {{ *(.rodata*) }} /DISCARD/ : {{ *(.ARM.exidx*) *(.comment*) *(.ARM.attributes*) }} }}')
+        script.write_text(f'SECTIONS {{ . = {module}; .text : {{ *(.text*) }} .rodata : {{ *(.rodata*) }} /DISCARD/ : {{ *(.ARM.exidx*) *(.comment*) *(.ARM.attributes*) }} }}')
         elf=directory/'crop.elf'
         def compile_image(flags):
             objects=[]
@@ -107,7 +110,7 @@ def build_module(half_frame=True):
                 subprocess.run([clang,*flags,f'-DM10V_HALF_FRAME={int(half_frame)}','-c',str(ROOT/'native/gr3'/name),'-o',str(obj)],check=True,capture_output=True)
                 objects.append(str(obj))
             subprocess.run([lld,'-T',str(script),*objects,*[f'--defsym={name}={address}' for name,address in BINDINGS.items()],'-o',str(elf)],check=True,capture_output=True)
-            return elf_image(elf.read_bytes())
+            return elf_image(elf.read_bytes(),module=module)
         try:
             return compile_image(FLAGS)
         except CropModuleOverflow as error:
@@ -118,13 +121,13 @@ def build_module(half_frame=True):
             return compile_image(['-Oz' if flag=='-Os' else flag for flag in FLAGS])
 
 
-def apply_overlay(rtos,half_frame=True):
+def apply_overlay(rtos,half_frame=True,module=MODULE):
     template=json.loads((ROOT/'.runtime/grlife-current/reconstruction/firmware_store/templates/urban160-native.json').read_text())
     old=bytes.fromhex(template['program_hex']);old_base=template['base_va']
     if hashlib.sha256(old).hexdigest()!=TEMPLATE_SHA: raise ValueError('crop template digest differs')
-    code,symbols=build_module(half_frame);rtos=bytearray(rtos)
-    if len(rtos)>MODULE-BASE and any(rtos[MODULE-BASE:]): raise ValueError('crop extension allocation overlaps existing module')
-    rtos.extend(bytes(max(0,END-BASE-len(rtos))))
+    code,symbols=build_module(half_frame,module=module);rtos=bytearray(rtos)
+    if len(rtos)>module-BASE and any(rtos[module-BASE:]): raise ValueError('crop extension allocation overlaps existing module')
+    rtos.extend(bytes(max(0,module+0x2000-BASE-len(rtos))))
 
     def word(address,value,expected=None):
         at=address-BASE
@@ -141,6 +144,10 @@ def apply_overlay(rtos,half_frame=True):
     # its original table pointer and redraw lifecycle byte-for-byte.
     if half_frame:
         word(0x53b2fa48,symbols['m10v_aspect_grid_setup'],0x540b7bf4)
+        # Only the native grid-OFF branch, never explicit layer hiding.
+        word(0x53177580,branch(0x53177580,symbols['m10v_aspect_grid_keep_visible'])&0x0fffffff,
+             branch(0x53177580,0x53177530)&0x0fffffff)
+        word(0x540b7ca4,branch(0x540b7ca4,symbols['m10v_aspect_grid_style']),0xe5d5909e)
     if half_frame:
         for site,(name,preimage) in NATIVE_CLASS_HOOKS.items():
             word(site,branch(site,symbols['m10v_aspect_'+name]),preimage)
@@ -191,13 +198,15 @@ def apply_overlay(rtos,half_frame=True):
         raise ValueError('XPan caption descriptor differs')
     rtos[descriptor]=5
     rtos[0x540b97f4-BASE:0x540b9800-BASE]='XPan\0\0'.encode('utf-16le')
-    rtos[MODULE-BASE:MODULE-BASE+len(code)]=code
+    rtos[module-BASE:module-BASE+len(code)]=code
     if struct.unpack_from('<I',rtos,0x540b97e8-BASE)[0]&1:
         struct.pack_into('<I',rtos,symbols['m10v_aspect_id_record']-BASE+8,809)
     return bytes(rtos),symbols
 
 
-def extend_candidate(candidate,half_frame=True):
+def extend_candidate(candidate,half_frame=True,compact_crop=False):
+    if type(compact_crop)is not bool or (compact_crop and not half_frame):raise ValueError('compact crop requires GR III')
+    module=0x540ba000 if compact_crop else MODULE
     from reconstruction.gr3x_container import decode_firmware
     image=decode_firmware(candidate);original=image.decoded
     # All supported GR III/IIIx inputs have the same section layout here.
@@ -205,7 +214,7 @@ def extend_candidate(candidate,half_frame=True):
     while original[offset:offset+4]!=b'RTOS':
         offset+=16+struct.unpack_from('<I',original,offset+12)[0]
     size=struct.unpack_from('<I',original,offset+12)[0]
-    rtos,entries=apply_overlay(original[offset+16:offset+16+size],half_frame)
+    rtos,entries=apply_overlay(original[offset+16:offset+16+size],half_frame,module=module)
     target=bytearray(original[:offset+16]+rtos+original[offset+16+size:])
     struct.pack_into('<I',target,offset+12,len(rtos))
     struct.pack_into('<I',target,len(target)-4,0)
@@ -234,5 +243,5 @@ def extend_candidate(candidate,half_frame=True):
     if decode_firmware(result).decoded!=bytes(target): raise ValueError('crop fresh container readback differs')
     return bytes(result),{'schema':'m10v-gr3-aspect/v1','ratios':['3:2','1:1','4:3','16:9','XPan','6x7']+(['Half 3:4'] if half_frame else []),
                           'half_frame':{'enabled':half_frame,'raw_id':6 if half_frame else None},
-                          'raw_id':5,'module_range':[MODULE,END],'module_sha256':hashlib.sha256(rtos[MODULE-BASE:]).hexdigest(),
+                          'raw_id':5,'module_range':[module,module+0x2000],'module_sha256':hashlib.sha256(rtos[module-BASE:]).hexdigest(),
                           'camera_tested':False,'entries':entries}

@@ -81,6 +81,18 @@ static u32 aspect_still_unforced(void) {
     u32 manager=CALL(0x53654150,u32 (*)(void))();
     return manager && !CALL(0x53654220,u32 (*)(u32,u32))(manager,0x4a);
 }
+#if M10V_HALF_FRAME
+/* Visibility now includes the crop mask. Native grid-line selection must
+ * still follow its own setting rather than that shared widget's visibility. */
+u32 m10v_aspect_grid_lines(u32 display) {
+    u32 mode=BYTE(display,0x2d1);
+    if(mode>2u) return 0;
+    u32 root=CALL(0x5320ad88,u32 (*)(void))();
+    u32 model=CALL(0x5320b31c,u32 (*)(u32))(root);
+    static const u32 getters[3]={0x5324621c,0x53246228,0x53246234};
+    return CALL(getters[mode],u32 (*)(u32))(model)!=0;
+}
+#endif
 u32 m10v_aspect_mask_active(void) {
     u32 ratio=m10v_aspect_current();
     if(ratio!=4 && ratio!=5 && !(M10V_HALF_FRAME && (ratio==2 || ratio==6))) return 0;

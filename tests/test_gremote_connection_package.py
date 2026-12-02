@@ -9,6 +9,12 @@ def load():
  module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module);return module
 
 class PackageBoundaryTests(unittest.TestCase):
+ def test_only_exact_released_r9_art_gets_its_fixed_growth_allowance(self):
+  module=load();art=(ROOT/'web/gr3/MENU-R9.M10').read_bytes()
+  self.assertEqual(module.trusted_r9_growth(art),10941584)
+  bad=bytearray(art);bad[-1]^=1
+  with self.assertRaisesRegex(ValueError,'untrusted R9'):module.trusted_r9_growth(bad)
+  with self.assertRaisesRegex(ValueError,'untrusted R9'):module.trusted_r9_growth(b'fake')
  def test_public_packager_exists(self):self.assertTrue(SCRIPT.is_file(),'GRemote package builder is missing')
  def test_rejects_unsupported_model_without_creating_output_or_pairing(self):
   self.assertTrue(SCRIPT.is_file(),'GRemote package builder is missing');module=load()

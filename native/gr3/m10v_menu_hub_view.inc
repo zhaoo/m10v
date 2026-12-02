@@ -93,7 +93,8 @@ static int hub_load(uint32_t *frame,const m10v_hub_paint *paint){
     hub_read(fs,v,handle,0,header,sizeof(header))&&header[3]==size){
   uint32_t version=header[1],records=header[2];
   int legacy=header[0]==0x35554e4du&&version==5&&records==HUB_RECORDS_R5;
-  int extended=header[0]==0x38554e4du&&version==8&&records==HUB_RECORDS_R8;
+  int extended=((header[0]==0x38554e4du&&version==8)||
+                (header[0]==0x39554e4du&&version==9))&&records==HUB_RECORDS_R8;
   if((legacy||extended)&&size>=16+records*sizeof(hub_record)){
    ok=hub_record_read(fs,v,handle,size,records,paint->frame,1,frame,scratch);
    for(uint32_t i=0;ok&&i<7;i++)if(paint->patch[i])
@@ -148,7 +149,7 @@ uint32_t m10v_settings_view_hub(m10v_settings_view *v,const m10v_hub_paint *pain
   for(uint32_t i=HUB_DIRECTORY/4;i<HUB_SCRATCH/4;i++)pixels[i]=0;
   pixels[HUB_DIRECTORY/4+M10V_HUB_BITMAP_ID-M10V_CARD_FIRST]=heap+HUB_DESCRIPTOR;
   uint32_t height=M10V_HUB_ROW_HEIGHT,rows=7;
-  if(version==8&&paint->frame>=4&&paint->frame<8){height=M10V_HUB_EFFECT_R6_HEIGHT;rows=8;}
+  if(version>=8&&paint->frame>=4&&paint->frame<8){height=M10V_HUB_EFFECT_R6_HEIGHT;rows=8;}
   if(paint->focus<rows){
    uint32_t top=M10V_HUB_ROW_Y+paint->focus*height;
    for(uint32_t y=top;y<top+height-1;y++){
@@ -161,7 +162,7 @@ uint32_t m10v_settings_view_hub(m10v_settings_view *v,const m10v_hub_paint *pain
      if(x*x+y*y<=25)pixels[(top+26+y)*HUB_WIDTH+660+x]=0xff7ac4eau;
    }
   }
-  if(version==8&&paint->frame>=M10V_HUB_DECK_EXTENDED){
+  if(version>=8&&paint->frame>=M10V_HUB_DECK_EXTENDED){
    uint32_t x=paint->marker_x,y=paint->marker_y;
    if(x&&x<HUB_WIDTH-2&&y<HUB_HEIGHT-16)
     for(uint32_t i=0;i<16;i++){
@@ -213,6 +214,12 @@ uint32_t m10v_settings_view_hub(m10v_settings_view *v,const m10v_hub_paint *pain
   const uint32_t rect[4]={260,25,426,35};
   ((void (*)(uint32_t,const uint32_t *))0x533ab548u)(v->widgets[HUB_DIAG],rect);
   ((fn2)0x53390ef8u)(v->widgets[HUB_DIAG],ptr(labels[code-M10V_HUB_ASPECT_LOCKED]));
+ }
+ else if(code>=300&&paint->patch[0]==507){
+  const uint32_t rect[4]={48,368,640,40};
+  ((void (*)(uint32_t,const uint32_t *))0x533ab548u)(v->widgets[HUB_DIAG],rect);
+  const char *text=code==305?"存档状态待确认，请重新进入":"DNG设置存取失败，请重试";
+  ((fn2)0x53390ef8u)(v->widgets[HUB_DIAG],ptr(text));
  }
  else if(code>=100){
   const uint32_t rect[4]={48,368,510,40};

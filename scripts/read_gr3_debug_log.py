@@ -43,9 +43,11 @@ FILM_SELECTION_TRACE={
  379:('film.fn.handoff',('controller','handoff_tone','preview_candidate','context_word')),
  380:('film.adj.highlight',('controller','row','model','valid_scope')),
  381:('film.adj.highlight.result',('controller','row','tone','accepted')),
+ 382:('film.adj.highlight.committed',('controller','row','active_tone','custom_bank')),
  383:('film.fn.native-routing',('controller','route','parent_route','native_flag128')),
 }
 EVENTS.update({event:row[0] for event,row in FILM_SELECTION_TRACE.items()})
+EVENTS.update({420:'film.wb.open',421:'film.wb.move',422:'film.wb.save',423:'film.wb.cancel',424:'film.wb.identity',426:'film.wb.entry-attempt',427:'film.wb.return',431: "dng.capture", 430:'dng.filter.save'})
 
 ASPECT_DIAGNOSTIC_FIELDS={
     400:('model','requested_raw','global_owner','half_enabled'),
@@ -152,9 +154,41 @@ def page_records(data):
         records.append({'sequence':r[2],'event':r[3],'stage':EVENTS.get(r[3],f'unknown.{r[3]}'),
                         'arguments':list(r[4:8]),'build_id':f'{r[8]:08x}','channel':{1:'menu',2:'capture',3:'io',4:'ab',5:'torn'}[r[9]]})
     for record in records:
+        if record['event']==70 and 30<=record['arguments'][0]<=34:
+            field,before,after,result=record['arguments']
+            names=('高低调','对比度','饱和度','锐度','清晰度')
+            status=result&65535
+            record['film_adjustment']={'field':names[field-30],
+                'before':before-4,'after':after-4,'slot':result>>16,
+                'result':status if status<32768 else status-65536}
         if record['event'] in ASPECT_DIAGNOSTIC_FIELDS:
             record['aspect_diagnostic']=dict(zip(ASPECT_DIAGNOSTIC_FIELDS[record['event']],record['arguments']))
             record['aspect_diagnostic']['diagnostic_only']=True
+        if 420<=record['event']<=423:
+            a=record['arguments'];packed=a[3 if record['event']<422 else 2]
+            gm=(packed>>20)&31;ba=(packed>>25)&31
+            result=a[3] if record['event']>=422 else 0
+            if result&0x80000000:result-=0x100000000
+            record['white_balance']={'slot':a[0],'film':a[1],'native_gm':gm,'native_ba':ba,
+                'gm_shift':gm-14,'ba_shift':ba-14,'result':result}
+        if record['event']==430:
+            owner,enabled,result,sequence=record['arguments']
+            record['dng_filter']={'owner':hex(owner),'enabled':bool(enabled),'sequence':sequence,
+                'result':result if result<0x80000000 else result-0x100000000}
+        if record['event']==431:
+            recipe,index,a,b=record['arguments']
+            value={'recipe':hex(recipe),'fact_index':index}
+            if index==0:
+                value.update(phase=a,phase_name={1:'prepared',2:'stock',3:'filtered',4:'raw-final',5:'stock-fallback',6:'bypass'}.get(a,'unknown'),
+                    body_wb_mode=(b>>1)&255,body_gm=((b>>9)&31)-14,body_ba=((b>>14)&31)-14,
+                    body_tone=(b>>19)&255,body_clarity=((b>>27)&15)-4)
+            elif index==1:value.update(generation=a,reserved_bytes=b)
+            elif index==2:value.update(result=a if a<0x80000000 else a-0x100000000,stock_si=hex(b))
+            record['dng_capture']=value
+        if record['event']==424:
+            a=record['arguments'];record['white_balance_identity']={'slot':a[0],'film':a[1],'sequence':a[2],'crc':f'{a[3]:08x}'}
+        if record['event']==426:
+            a=record['arguments'];record['white_balance_entry']={'controller':hex(a[0]),'slot':a[1],'owner':hex(a[2])}
         if record['event']==198:
             recipe,tag,a,b=record['arguments']
             fields={0x46583030:('magic','owner'),0x46583031:('ready','sequence'),

@@ -25,6 +25,14 @@ def elf_storage(address=overlay.MODULE, size=4, flags=2, kind=1):
 
 
 class AspectModuleStorage(unittest.TestCase):
+    def test_compact_candidate_uses_only_verified_gap_and_keeps_eight_kib_gate(self):
+        code,_=overlay.elf_image(elf_storage(0x540ba000,0x2000),module=0x540ba000)
+        self.assertEqual(len(code),0x2000)
+        with self.assertRaises(overlay.CropModuleOverflow):
+            overlay.elf_image(elf_storage(0x540bbffc,8),module=0x540ba000)
+        with self.assertRaises(ValueError):
+            overlay.elf_image(elf_storage(0x540b9000,4),module=0x540b9000)
+
     def test_original_exact_eight_kib_readonly_boundary_is_allowed(self):
         code,symbols=overlay.elf_image(elf_storage(size=0x2000))
         self.assertEqual(len(code),0x2000)
