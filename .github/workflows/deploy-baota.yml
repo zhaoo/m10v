@@ -45,7 +45,7 @@ jobs:
           printf '%s\n' "$DEPLOY_SSH_KEY" > "$key"
           printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > "$hosts"
           # This prerequisite is the last confirmed successful production deploy.
-          git bundle create /tmp/m10v-release.bundle 725e2bf15f7e01caa4f26ffaaa48d41c068d2f74..HEAD
+          git bundle create /tmp/m10v-release.bundle 14b0d9b1cf46e33a423b65d6c7155ae48539f383..HEAD
           git bundle verify /tmp/m10v-release.bundle
           bundle_bytes=$(wc -c < /tmp/m10v-release.bundle)
           test "$bundle_bytes" -le $((24 * 1024 * 1024))
