@@ -19,6 +19,16 @@ def promote(source,output,accepted_sha):
   files['日志解码/read_gr3_debug_log.py']=z.read('06_DIAGNOSTICS/read_gr3_debug_log.py')
   files['发布记录/离线与实机验收.md']=z.read('06_DIAGNOSTICS/测试记录.md')+b'\nUser acceptance: all issues resolved, requested formal package and production publish.\n'
  manifest={'schema':'m10v-gr3-formal-package/v1','model':'GR III','firmwareVersion':'2.10','release':'R25','diagnosticsEnabled':True,'liveAvailable':False,'cameraTested':True,'validationScope':'User confirmed current R25 GR III candidate: all issues resolved. No numeric performance claims.','validatedSourceZipSha256':accepted_sha,'firmwareSha256':old['firmwareSha256'],'serviceSha256':old['serviceSha256'],'identity':old['identity'],'payloadsUnchanged':True,'files':{n:{'sha256':sha(b),'bytes':len(b)} for n,b in files.items()}}
+ if old.get('diagnosticIteration')=='R28':
+  if accepted_sha!='f06edf23560e6a85ca29697b4ad4fd844858cf3782ad91fc668ab43144c0c628' or old.get('apkVersion')!='1.2.16+53':
+   raise ValueError('R28 acceptance differs')
+  guide=(Path(__file__).resolve().parents[1]/'docs/releases/2026-12-12-gr3-r28.md').read_bytes()
+  files['开始前必读.txt']=guide
+  files['发布记录/离线与实机验收.md']=guide
+  manifest.update(release='R28',apkVersion=old['apkVersion'],apkSha256=old['apkSha256'],
+    extensionContractHash=old['extensionContractHash'],
+    validationScope='User confirmed GR III 2.10 R28 including AF, power, GRemote, capture and playback. No quantitative performance claims.',
+    files={n:{'sha256':sha(b),'bytes':len(b)} for n,b in files.items()})
  files['manifest.json']=(json.dumps(manifest,ensure_ascii=False,indent=2)+'\n').encode()
  files['SHA256SUMS']=''.join(sha(b)+'  '+n+'\n' for n,b in sorted(files.items())).encode()
  with output.open('xb') as f:

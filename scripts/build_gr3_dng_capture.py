@@ -28,4 +28,4 @@ def build(rom,base,exports,recipe_offset=0x57f8):
     return bytes(code),dict(schema='m10v-dng-native-capture/v1',base=base,bytes=len(code),patches=patches,
         required_rtos_sha256=SHA,recipe_offset=recipe_offset,recipe_bytes=0x600,
         resource=8,workspace_bytes=0x52840,owner='native resource8 original post-Store release',
-        camera_tested=False,cpu_color_processing=False,producer_filesystem_calls=0,isp_filesystem_calls=0,codec_diagnostic_batches_max=1,capture_data_heap_allocations=0,diagnostic_boundary='original JPEG worker after native wait and cache, once per DNG shot')
+        camera_tested=False,cpu_color_processing=False,producer_filesystem_calls=0,isp_filesystem_calls=0,codec_diagnostic_batches_max=1,capture_data_heap_allocations=0,second_pass_geometry='restore-five-original-bank-descriptors-before-filtered-or-stock-retry',second_pass_metadata_bytes=160,diagnostic_boundary='original JPEG worker after native wait and cache, once per DNG shot')

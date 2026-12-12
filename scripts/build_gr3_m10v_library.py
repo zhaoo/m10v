@@ -296,7 +296,14 @@ def build(out_dir, base=0x540b6000, initial_state_hex=None, debug_mode=False, de
     border_cache_offset=effects_owner_offset+0x1a8
     border_flags=['-DM10V_BORDER_ENABLED=1',f'-DM10V_BORDER_CACHE_OWNER_OFFSET={hex(border_cache_offset)}'] if border_enabled else []
     controls_only=debug_mode and adj_exit_trace and roll_device
-    if controls_only:compile_flags=['-Oz' if flag=='-Os' else flag for flag in compile_flags]
+    r28=os.environ.get('M10V_R28')=='1'
+    if r28:
+        if not (camera_model=='gr3' and dng_capture and controls_only and not live_native and ab_enabled and torn_overlay):
+            raise ValueError('R28 requires the complete GR III 2.10 controls diagnostic target')
+        compile_flags+=['-DM10V_R28=1']
+    # The DNG roll image needs the same compact layout with or without tracing.
+    compact_roll=controls_only or (dng_capture and not debug_mode)
+    if compact_roll:compile_flags=['-Oz' if flag=='-Os' else flag for flag in compile_flags]
     compile_flags += [f'-DM10V_CONTROLS_TRACE_ONLY={int(controls_only)}'] if controls_only else []
     render_flags += [f'-DM10V_CONTROLS_TRACE_ONLY={int(controls_only)}'] if controls_only else []
     legacy_exit_trace=adj_exit_trace and not controls_only
@@ -453,7 +460,7 @@ def build(out_dir, base=0x540b6000, initial_state_hex=None, debug_mode=False, de
         from scripts.gr3_target_relocations import relocations
         relocations.code(base, image[:0x100])
         (out / 'm10v-library-arm.o').write_bytes(obj.read_bytes())
-        if controls_only:
+        if compact_roll:
             # Oz may lower metadata structure copies to EABI leaves before the
             # companion module is linked. Use the same freestanding, source-
             # pinned helpers already used by the companion/menu, never stock guesses.
@@ -479,6 +486,7 @@ def build(out_dir, base=0x540b6000, initial_state_hex=None, debug_mode=False, de
         if pure_isp_effects:camera_externals['m10v_isp_effects_camera_read_legacy']=camera_base
         camera_exports=tuple('m10v_camera_library_'+n for n in ('custom_hash','save_box','reload_box','adj_tone','adj_tone_set','detail_stage','detail_claim','box_path','box_id')) if photo_recipe else ()
         if pure_isp_effects:camera_exports+=('m10v_camera_library_grain',)
+        if r28:camera_exports+=('m10v_camera_library_remote_adjust','m10v_camera_library_remote_read')
         if photo_recipe:camera_exports+=('m10v_camera_library_adjustments','m10v_camera_library_adjust')
         if roll_device:camera_exports+=('m10v_camera_library_roll_prepare','m10v_camera_library_roll_preview')
         camera, camera_symbols = link_object(camera_obj.read_bytes(), camera_base, camera_externals, 'm10v_camera_library_',additional_exports=camera_exports+(('m10v_camera_library_commit_snapshot','m10v_camera_library_read_current') if companion else ()))
@@ -546,7 +554,7 @@ def build(out_dir, base=0x540b6000, initial_state_hex=None, debug_mode=False, de
             hdf_owner_offset=(0x613c if owner_cache else 0x213c) if film_library else 0x13bc
             subprocess.run([compiler,*compile_flags,f'-DM10V_PHOTO_RECIPE={int(photo_recipe)}','-DM10V_HDF_DEFAULT='+str(hdf_default),'-DM10V_HDF_SHARED_RECIPE='+str(int(lifecycle_trace)),'-DM10V_HDF_UI_CACHE='+str(int(sd_library)),'-DM10V_HDF_OWNER_OFFSET='+hex(hdf_owner_offset),'-c',str(ROOT/'native/gr3/m10v_digital_hdf.c'),'-o',str(hdf_obj)],check=True,capture_output=True)
             hdf_base=(base+len(image)+15)&~15
-            hdf_code,hdf_symbols=link_object(hdf_obj.read_bytes(),hdf_base,symbols,'m10v_hdf_',omitted_exports=('m10v_hdf_alloc',) if lifecycle_trace else (),additional_exports=(('m10v_hdf_remote_snapshot',) if companion else ())+(('m10v_hdf_copy_box',) if photo_recipe else ())+(('m10v_hdf_ui_owner',) if controls_only and sd_library else ()))
+            hdf_code,hdf_symbols=link_object(hdf_obj.read_bytes(),hdf_base,symbols,'m10v_hdf_',omitted_exports=('m10v_hdf_alloc',) if lifecycle_trace else (),additional_exports=(('m10v_hdf_remote_snapshot',) if companion else ())+(('m10v_hdf_copy_box',) if photo_recipe else ())+(('m10v_hdf_ui_owner',) if compact_roll and sd_library else ()))
             image+=bytes(hdf_base-base-len(image))+hdf_code;symbols.update(hdf_symbols)
             from scripts.build_gr3_digital_hdf import build as build_digital_hdf
             hdf_base=(base+len(image)+15)&~15
@@ -587,7 +595,8 @@ def build(out_dir, base=0x540b6000, initial_state_hex=None, debug_mode=False, de
                 subprocess.run([compiler,*compile_flags,*control_debug_flags,'-c',
                     str(ROOT/f'native/gr3/m10v_dng_filter_{name}.c'),'-o',str(dng_obj)],check=True,capture_output=True)
                 dng_base=(base+len(image)+15)&~15
-                dng_code,dng_symbols=link_object(dng_obj.read_bytes(),dng_base,symbols,prefix)
+                dng_code,dng_symbols=link_object(dng_obj.read_bytes(),dng_base,symbols,prefix,
+                    additional_exports=tuple(prefix+s for s in ('generation','assist_generation','assist','set_assist','af_drive','charge','digits')) if r28 and name=='camera' else ())
                 image+=bytes(dng_base-base-len(image))+dng_code;symbols.update(dng_symbols)
         dng_capture_report=None
         if dng_capture:
@@ -691,7 +700,7 @@ def build(out_dir, base=0x540b6000, initial_state_hex=None, debug_mode=False, de
                         pair_exports+=('m10v_settings_half_enabled','m10v_settings_half_set','m10v_settings_half_count',
                             'm10v_settings_half_sanitize','m10v_settings_half_remote_select')
                         gate_flags=['-DM10V_MENU_HUB=1']
-                pair_compile_flags=['-Oz' if flag in ('-Os','-O2') else flag for flag in render_flags] if controls_only and prefix=='m10v_half_pair_camera' else render_flags
+                pair_compile_flags=['-Oz' if flag in ('-Os','-O2') else flag for flag in render_flags] if compact_roll and prefix=='m10v_half_pair_camera' else render_flags
                 subprocess.run([compiler,*pair_compile_flags,*(control_debug_flags if prefix=='m10v_half_pair_camera' else capture_debug_flags),*pair_flags,*plan_only,*gate_flags,'-fno-jump-tables','-c',str(ROOT/'native/gr3'/source),'-o',str(pair_obj)],check=True,capture_output=True)
                 pair_start=(base+len(image)+15)&~15
                 pair_code,pair_symbols=link_object(pair_obj.read_bytes(),pair_start,{**symbols,**forward_guard},prefix,additional_exports=pair_exports,omitted_exports=('m10v_half_pair_compose',) if prefix=='m10v_half_pair_' else ())
@@ -716,6 +725,7 @@ def build(out_dir, base=0x540b6000, initial_state_hex=None, debug_mode=False, de
         if companion:
             from scripts.build_gr3_companion_owner import build_companion_owner
             companion_features={'ab':ab_enabled,'hdf':bool(hdf_enabled),'border':border_enabled,'isp':pure_isp_effects,'zoom':custom_zoom,'aspect':base>=0x540bc000,'torn':torn_overlay,'wb':photo_recipe}
+            if r28:companion_features['r28']=True
             if roll_device:companion_features['roll']=True
             if live_native:companion_features['live']=True
             remote_names=['m10v_settings_controller_remote_'+n for n in ['busy','ab_read','ab_write','aspect_read','aspect_write']]
@@ -776,6 +786,15 @@ def build(out_dir, base=0x540b6000, initial_state_hex=None, debug_mode=False, de
                     offset=address-0x53000000
                     if target_stock[offset:offset+len(ORIGINAL_LIST)]!=ORIGINAL_LIST:
                         raise ValueError('native ADJ assignment list differs')
+                if r28:
+                    # Only enter on the original unsigned-high path. Preserve flags for
+                    # STRBHI/BHI immediately after the relocated MOVHI, including LR.
+                    if struct.unpack_from('<4I',target_stock,0x3f4b0c)!=(0xe1530006,0x83a03003,0x85c53022,branch(0x533f4b18,0x533f4aa8,False,8)):
+                        raise ValueError('unexpected GR III contrast AF selector')
+                    entry=base+len(image)
+                    symbols['m10v_r28_dim_drive']=entry
+                    image+=assembly('push {r0-r2,r4,ip,lr};mrs r4,apsr;bl '+hex(symbols['m10v_dng_filter_camera_af_drive'])+
+                                    ';mov r3,r0;msr apsr_nzcvq,r4;pop {r0-r2,r4,ip,lr};b 0x533f4b14',entry)
                 adj_hooks=[(0x531a2820,0xe1a0c00d,'slot_type',False),
                            (0x531a45d0,0xebfffee4,'initial_render',True),
                            (0x531a3160,0xeb019f08,'remember_slot',False)]
@@ -912,7 +931,7 @@ def build(out_dir, base=0x540b6000, initial_state_hex=None, debug_mode=False, de
         # Link dedicated stock-detail backend against the same camera journal.
         from scripts.build_gr3_native_detail import build_detail, STOCK_TABLE
         detail_obj=folder/'detail.o'
-        detail_compile_flags=['-Os' if flag=='-Oz' else flag for flag in compile_flags] if controls_only else compile_flags
+        detail_compile_flags=['-Os' if flag=='-Oz' else flag for flag in compile_flags] if compact_roll else compile_flags
         subprocess.run([compiler,*detail_compile_flags,*control_debug_flags,f'-DM10V_PHOTO_RECIPE={int(photo_recipe)}','-c',str(ROOT/'native/gr3/m10v_detail.c'),'-o',str(detail_obj)],check=True,capture_output=True)
         detail_base=(base+len(image)+15)&~15
         provisional,detail_symbols=link_object(detail_obj.read_bytes(),detail_base,{**symbols,'m10v_detail_open_original':detail_base,**{n:detail_base for n in ['m10v_detail_tables','m10v_detail_common_tables','m10v_detail_red_tables','m10v_detail_phoenix_tables','m10v_detail_charmera_tables','m10v_detail_pixel_tables','m10v_detail_mono_tables']}},'m10v_detail_')
@@ -1487,7 +1506,7 @@ def build(out_dir, base=0x540b6000, initial_state_hex=None, debug_mode=False, de
         border_base=(base+len(image)+15)&~15
         border_code,border_component=build_border_runtime(border_base,capture_stock_rtos(camera_model),
             {name:symbols[name] for name in REUSED},camera_model=camera_model,enabled=True,
-            out_dir=out/'border-runtime',compact_guard=bool(controls_only),dng_capture_offset=(0x57f8 if torn_overlay else 0x57d8) if dng_capture else 0,trace_log=symbols['m10v_debug_log'] if half_pair_enabled and capture_debug else 0)
+            out_dir=out/'border-runtime',compact_guard=compact_roll,dng_capture_offset=(0x57f8 if torn_overlay else 0x57d8) if dng_capture else 0,trace_log=symbols['m10v_debug_log'] if half_pair_enabled and capture_debug else 0)
         image+=bytes(border_base-base-len(image))+border_code
         symbols.update(border_component['symbols'])
         # Redirect only the owned chain's single capture-library call. The
@@ -1588,7 +1607,7 @@ def build(out_dir, base=0x540b6000, initial_state_hex=None, debug_mode=False, de
         image+=bytes(gran_base-base-len(image))+gran_code;symbols.update(gran_report['symbols'])
         with tempfile.TemporaryDirectory(prefix='pure-isp-transfer-') as tmp:
             runtime_obj=Path(tmp)/'runtime.o'
-            transfer_compile_flags=['-Os' if flag=='-Oz' else flag for flag in compile_flags] if controls_only else compile_flags
+            transfer_compile_flags=['-Os' if flag=='-Oz' else flag for flag in compile_flags] if compact_roll else compile_flags
             subprocess.run([compiler,*transfer_compile_flags,'-c',str(ROOT/'native/gr3/m10v_isp_effect_transfer_runtime.c'),'-o',str(runtime_obj)],check=True,capture_output=True)
             runtime_base=(base+len(image)+15)&~15
             runtime_code,runtime_symbols=link_object(runtime_obj.read_bytes(),runtime_base,symbols,'m10v_isp_effect_transfer_execute')

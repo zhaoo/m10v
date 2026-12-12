@@ -255,6 +255,7 @@ function checkRuntime(runtime, manifest) {
   need(manifest.film_count === (leica?114:110) && manifest.slots === 10 && Array.isArray(manifest.dependencies) &&
     manifest.dependencies.length === 0 && !runtime.includes(Buffer.from('GRLIFE')), 'native runtime provenance differs');
   const expectedSources=[...new Set([...(manifest.appended_slots?['scripts/build_gr3_film_slot_extension.py','native/gr3/m10v_tone_menu.c']:[]),...sources,...leicaSources,...(manifest.raw_development?rawDevelopmentSources:[]),...(manifest.adj_extra?cameraExtensionSources:[]),...(manifest.sd_library?sdSources:[]),...(manifest.experimental_capture?.texture_neon?textureSources:[]),...(manifest.capture_lifecycle?.module_dispatch?saveChainSources:[]),...(manifest.experimental_capture?.native_color?nativeColorSources:[]),...(manifest.experimental_capture?.native_grain?nativeGrainSources:[]),...(manifest.capture_lifecycle?.view_deferred?viewDeferredSources:[]),...(manifest.border?.enabled?borderSources:[]),...(manifest.half_pair?.enabled?halfPairSources:[]),...(manifest.pure_isp_effects?.enabled?pureIspEffectSources:[]),...(manifest.pure_isp_effects?.imprint?filmImprintSources:[]),...(manifest.companion?companionNativeSources:[]),...(manifest.torn_overlay?.enabled?tornOverlaySources:[])])];
+  if(manifest.companion?.extensions?.features?.r28)expectedSources.push('contracts/extensions-r28.json');
   if(manifest.roll_capture)expectedSources.push(...rollCaptureSources.filter(name=>!expectedSources.includes(name)));
   if(manifest.per_film_white_balance)expectedSources.push(...filmWbSources);
   if(manifest.dng_filter)expectedSources.push(...dngFilterSources);
@@ -1150,7 +1151,18 @@ function patchList(manifest,runtime) {
   need(rawEnabled===!!manifest.raw_development?.ingress&&rawEnabled===!!manifest.raw_development?.menu,'RAW development partial build');
   const ingress=rawIngressPatches(runtime,manifest);
   const appended=appendedSlotPatches(runtime,manifest).filter(p=>!ingress.some(raw=>p.address===raw.address));
-  return [...filmWbPatches(runtime,manifest),...purePatches,...guidesPatches(runtime,manifest),...adjExtraPatches(runtime,manifest),...(manifest.half_pair?.enabled?[{address:0x531b6be4,expected:0xea026e6e,replacement:branch(0x531b6be4,manifest.symbols.m10v_half_pair_select),name:'Half pair explicit menu cancellation'}]:[]),...borderPatches(runtime,manifest),...halfPairIipPatches(runtime,manifest),...zoomPatches(runtime,manifest),...appended,...rollCapturePatches(runtime,manifest),...dialRecipePatches(manifest),...ingress,...rawMenuPatches(runtime,manifest),...abHooks,...hdfPatches(runtime,manifest),...hdfAdjPatches(runtime,manifest),...lifecyclePatches(manifest,runtime),...ispBasePatches(manifest,runtime),...(manifest.hdf_menu?hdfMenuPatches(runtime,manifest):settingsPatches(manifest)),...detailPatches,...iconPatches,...hooks.map(([address,expected,name,link])=>({address, expected,
+  const dim=[];
+  if(manifest.companion?.extensions?.features?.r28){
+    const target=manifest.symbols.m10v_r28_dim_drive;
+    need(manifest.camera_model==='gr3'&&manifest.debug_mode&&manifest.dng_filter&&manifest.roll_capture&&
+      Number.isInteger(target)&&target>=manifest.base&&target+28<=manifest.pure_isp_effects.code_end_exclusive,'invalid R28 AF target');
+    const at=target-manifest.base;
+    const expected=[0xe92d5017,0xe10f4000,branch(target+8,manifest.symbols.m10v_dng_filter_camera_af_drive,true),
+       0xe1a03000,0xe128f004,0xe8bd5017,branch(target+24,0x533f4b14)];
+    need(expected.every((word,i)=>runtime.readUInt32LE(at+i*4)===word),'AF register/flags preservation differs');
+    dim.push({address:0x533f4b10,expected:0x83a03003,replacement:((branch(0x533f4b10,target)&0x0fffffff)|0x80000000)>>>0,name:'GR III dim AF drive'});
+  }
+  return [...dim,...filmWbPatches(runtime,manifest),...purePatches,...guidesPatches(runtime,manifest),...adjExtraPatches(runtime,manifest),...(manifest.half_pair?.enabled?[{address:0x531b6be4,expected:0xea026e6e,replacement:branch(0x531b6be4,manifest.symbols.m10v_half_pair_select),name:'Half pair explicit menu cancellation'}]:[]),...borderPatches(runtime,manifest),...halfPairIipPatches(runtime,manifest),...zoomPatches(runtime,manifest),...appended,...rollCapturePatches(runtime,manifest),...dialRecipePatches(manifest),...ingress,...rawMenuPatches(runtime,manifest),...abHooks,...hdfPatches(runtime,manifest),...hdfAdjPatches(runtime,manifest),...lifecyclePatches(manifest,runtime),...ispBasePatches(manifest,runtime),...(manifest.hdf_menu?hdfMenuPatches(runtime,manifest):settingsPatches(manifest)),...detailPatches,...iconPatches,...hooks.map(([address,expected,name,link])=>({address, expected,
     replacement:branch(address,manifest.symbols[name],link),name})),
     {address:0x533966d4,expected:0xe3003311,replacement:movw(3,manifest.resources.last_id),name:'resource maximum primary'},
     {address:0x533970ec,expected:0xe3003311,replacement:movw(3,manifest.resources.last_id),name:'resource maximum secondary'},

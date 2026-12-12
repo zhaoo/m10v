@@ -427,6 +427,10 @@ static void hub_draw(m10v_settings_controller *p){
  }
  uint32_t painted=m10v_settings_view_hub(&p->view,&paint);
  p->state.error=!painted;
+#if M10V_R28
+ if(paint.frame<4)M10V_LOG(432u,m10v_dng_filter_camera_assist(),m10v_dng_filter_camera_charge(),
+       m10v_dng_filter_camera_value(),m10v_dng_filter_camera_generation());
+#endif
  M10V_LOG(344,paint.frame,painted,paint.patch[0],paint.patch[1]);
 }
 /* Returns nonzero when stock navigation takes ownership of the page. */

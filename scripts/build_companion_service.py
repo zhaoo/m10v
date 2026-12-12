@@ -112,10 +112,11 @@ def _embedded_owner_identity(rom,manifest):
  flags=identity_flags(identity)+[f'-DM10V_DEBUG_MODE={int(manifest.get("debug_mode") is True)}']
  features=component.get('extensions',{}).get('features',{})
  required={'ab','hdf','border','isp','zoom','aspect'}
- if not (required<=set(features)<=required|{'torn','wb','roll','live'}) or any(type(v)is not bool for v in features.values()):raise ValueError('runtime owner extension layout differs')
+ if not (required<=set(features)<=required|{'torn','wb','roll','live','r28'}) or any(type(v)is not bool for v in features.values()):raise ValueError('runtime owner extension layout differs')
  flags+=[f'-DM10V_COMPANION_EXT_{name.upper()}={int(features.get(name,False))}' for name in ['ab','hdf','border','isp','zoom','aspect','wb']]
  flags+=['-DM10V_COMPANION_RTOS_ONLY=1','-DM10V_LIVE_COLOR=1','-DM10V_APPENDED_SLOTS=1',f'-DM10V_TORN_ENABLED={int(features.get("torn",False))}']
  if features.get('live'):flags+=['-DM10V_LIVE_NATIVE_DEVICE=1']
+ if features.get('r28'):flags+=['-DM10V_R28=1']
  if features.get('roll'):flags+=['-DM10V_ROLL_NATIVE_DEVICE=1']
  for name,digest in component.get('sources',{}).items():
   if name.startswith('/') or '..' in Path(name).parts or _hash((ROOT/name).read_bytes())!=digest:raise ValueError('runtime owner source differs: '+name)
@@ -350,6 +351,8 @@ __attribute__((noreturn))void _start(void){
  for token,value in [('KEYID','' if hotspot_pairing else key_id),('KEY',array(bytes(32) if hotspot_pairing else key)),('INSTANCE',array(instance_id)),('BUILD',array(bytes.fromhex(target[0]['buildId'] if target else source_fingerprint))),('CATALOG',array(bytes.fromhex(catalog_hash))),('RENDERER',array(bytes.fromhex(renderer_hash)))]:main=main.replace(token,value)
  flags=['--target=armv7-none-eabi','-mcpu=cortex-a9','-marm','-mfloat-abi=soft','-Os','-std=c11','-ffreestanding','-fno-builtin','-fno-stack-protector','-fno-unwind-tables','-fno-asynchronous-unwind-tables','-ffunction-sections','-fdata-sections','-fno-vectorize','-fno-slp-vectorize','-Wall','-Wextra','-Werror','-fstack-usage','-I',str(ROOT/'native/companion')]
  flags += [f'-DM10V_COMPANION_DIAGNOSTICS={int(diagnostics)}']
+ if target and json.loads((Path(candidate_dir)/'M10V-runtime-manifest.json').read_text())['companion']['extensions']['features'].get('r28'):
+  flags+=['-DM10V_R28=1']
  if roll:flags+=['-DM10V_ROLL_LINUX_SERVICE=1']
  if live:flags+=['-DM10V_COMPANION_LIVE_SOURCE=1']
  stack={}

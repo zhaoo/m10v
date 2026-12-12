@@ -17,11 +17,12 @@ def build_companion_owner(base,imports,identity,folder,extensions=None,debug_mod
  from scripts.build_gr3_m10v_library import FLAGS,link_object
  if type(debug_mode) is not bool:raise ValueError("debug mode requires explicit boolean")
  extensions=extensions or {}
- if (set(extensions)-{'ab','hdf','border','isp','zoom','aspect','torn','wb','roll','live'} or
+ if (set(extensions)-{'ab','hdf','border','isp','zoom','aspect','torn','wb','roll','live','r28'} or
      any(type(v)is not bool for v in extensions.values()) or
      (extensions.get('live') and not extensions.get('roll'))):raise ValueError('invalid companion feature flags')
  feature_flags=[f'-DM10V_COMPANION_EXT_{name.upper()}={int(extensions.get(name,False))}' for name in ['ab','hdf','border','isp','zoom','aspect','wb']]
  flags=feature_flags+identity_flags(identity)+[f'-DM10V_DEBUG_MODE={int(debug_mode)}','-DM10V_COMPANION_RTOS_ONLY=1','-DM10V_LIVE_COLOR=1','-DM10V_APPENDED_SLOTS=1',f'-DM10V_TORN_ENABLED={int(extensions.get("torn",False))}']
+ if extensions.get('r28'):flags+=['-DM10V_R28=1']
  if extensions.get('roll'):flags+=['-DM10V_ROLL_NATIVE_DEVICE=1']
  if extensions.get('live'):flags+=['-DM10V_LIVE_NATIVE_DEVICE=1']
  if base&15:raise ValueError('companion component must be aligned')
@@ -47,7 +48,9 @@ def build_companion_owner(base,imports,identity,folder,extensions=None,debug_mod
   image+=bytes(at-base-len(image))+code;symbols.update(entries);exports.update(entries)
  available=((1<<17)-(1<<12)) | (7 if extensions.get('ab') else 0) | (1<<3 if extensions.get('hdf') else 0) | (1<<4 if extensions.get('border') else 0) | ((1<<12)-(1<<5) if extensions.get('isp') else 0) | (7<<21 if extensions.get('isp') else 0) | (7<<17 if extensions.get('zoom') else 0) | (1<<20 if extensions.get('aspect') else 0)
  if extensions.get('torn'):available|=1<<24
+ if extensions.get('r28'):available|=7<<29
  if extensions.get('wb'):available|=15<<25
  headers=HEADERS+(ROLL_HEADERS if extensions.get('roll') else [])+(LIVE_HEADERS if extensions.get('live') else [])
+ if extensions.get('r28'):headers+=['contracts/extensions-r28.json']
  report={'debug_mode':debug_mode,'extensions':{'schema':'m10v.extensions/v1','available':available,'features':extensions,'powerImages':'firmwareBuildOnly'},'schema':'m10v-companion-owner/v2','enabled':True,'base':base,'bytes':len(image),'descriptor_offset':0x6400,'descriptor_bytes':64,'owner_bytes':0x6440,'per_owner_allocation_limit':16384,'mailbox_lifetime':'retainedUntilPoweroff','requestOffset':128,'payloadBytes':1024,'identity':identity,'symbols':exports,'camera_tested':False,'continuousCacheValidated':False,'sources':{name:hashlib.sha256((ROOT/name).read_bytes()).hexdigest() for name in sources+headers}}
  return bytes(image),report

@@ -1,25 +1,39 @@
 #include "extensions.h"
+#if M10V_R28
+#include "../gr3/m10v_film_adjustments.h"
+#define EXTRA(a,b,c) ,a,b,c
+#else
+#define EXTRA(a,b,c)
+#endif
 #include "transaction.h"
 #include "auth.h"
 #include "resident_bridge.h"
 _Static_assert(sizeof(m10v_extension_patch)<=M10V_RESIDENT_PAYLOAD,"extension patch fits resident frame");
 _Static_assert(sizeof(m10v_extension_result)<=M10V_RESIDENT_PAYLOAD,"extension result fits resident frame");
 #if !M10V_COMPANION_RTOS_ONLY
-const char *const m10v_extension_names[M10V_EXTENSION_FIELDS]={"quickSwitch","quickSwitchA","quickSwitchB","hdf","border","grainMode","grainSize","leakGain","leakPosition","leakSpread","blurGain","blurRange","stamp","stampFormat","stampCorner","stampColor","filmNameStamp","focalA","focalB","focalSlot","aspect","imprint","vignetteEnabled","vignetteStrength","tornSession","wbGreenMagenta","wbBlueAmber","wbKelvin","filmTexture"};
+const char *const m10v_extension_names[M10V_EXTENSION_FIELDS]={"quickSwitch","quickSwitchA","quickSwitchB","hdf","border","grainMode","grainSize","leakGain","leakPosition","leakSpread","blurGain","blurRange","stamp","stampFormat","stampCorner","stampColor","filmNameStamp","focalA","focalB","focalSlot","aspect","imprint","vignetteEnabled","vignetteStrength","tornSession","wbGreenMagenta","wbBlueAmber","wbKelvin","filmTexture" EXTRA("filmAdjustments","dngFilter","shootingAssist")};
 #endif
-const uint16_t m10v_extension_min[M10V_EXTENSION_FIELDS]={0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,28,28,0,0,0,0,1,0,0,0,2500,0};
-const uint16_t m10v_extension_max[M10V_EXTENSION_FIELDS]={1,21,21,3,2,4,2,3,2,2,3,2,2,3,3,3,1,50,50,2,6,7,1,3,4,28,28,10000,6143};
-const uint8_t m10v_extension_persistent[M10V_EXTENSION_FIELDS]={0,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,0,0,1,1,1,0,0,0,0,1};
+const M10V_EXT_LIMIT m10v_extension_min[M10V_EXTENSION_FIELDS]={0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,28,28,0,0,0,0,1,0,0,0,2500,0 EXTRA(0,0,0)};
+const M10V_EXT_LIMIT m10v_extension_max[M10V_EXTENSION_FIELDS]={1,21,21,3,2,4,2,3,2,2,3,2,2,3,3,3,1,50,50,2,6,7,1,3,4,28,28,10000,6143 EXTRA(2147483647,1,3)};
+const uint8_t m10v_extension_persistent[M10V_EXTENSION_FIELDS]={0,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,0,0,1,1,1,0,0,0,0,1 EXTRA(1,1,0)};
 static void zero(void*p,unsigned n){for(unsigned i=0;i<n;i++)((uint8_t*)p)[i]=0;}
 static int equal(const void*a,const void*b,unsigned n){return m10v_constant_equal(a,b,n);}
 int m10v_extensions_valid(const m10v_extension_snapshot*s){if(!s||s->busy>1||(s->available&~M10V_EXTENSION_MASK))return 0;for(unsigned i=0;i<M10V_EXTENSION_FIELDS;i++)if((s->available&(1u<<i))&&(s->values[i]<m10v_extension_min[i]||s->values[i]>m10v_extension_max[i]))return 0;return 1;}
-int m10v_extensions_writable(uint32_t field,uint32_t value){return field<M10V_EXTENSION_FIELDS&&value>=m10v_extension_min[field]&&value<=m10v_extension_max[field]&&(field!=24u||value<=1u)&&(field!=28u||((value&3u)<3u&&((value>>4)&7u)<=4u&&((value>>7)&3u)<3u));}
+int m10v_extensions_writable(uint32_t field,uint32_t value){
+#if M10V_R28
+ if(field==29u)return m10v_adjust_valid(value);
+#endif
+ return field<M10V_EXTENSION_FIELDS&&value>=m10v_extension_min[field]&&value<=m10v_extension_max[field]&&(field!=24u||value<=1u)&&(field!=28u||((value&3u)<3u&&((value>>4)&7u)<=4u&&((value>>7)&3u)<3u));}
 void m10v_extensions_owner_init(m10v_extension_owner*o){if(o)zero(o,sizeof(*o));}
 static int result(m10v_extension_result*r,unsigned status,unsigned code,const m10v_extension_snapshot*s){zero(r,sizeof(*r));r->status=status;r->code=code;if(s){r->has_snapshot=1;r->snapshot=*s;}return (int)code;}
 static int reject(m10v_extension_result*r,unsigned code){return result(r,M10V_OPERATION_REJECTED,code,0);}
 static int acquire(const m10v_extension_services*s,m10v_extension_result*r){if(!s||!s->owner||!s->is_current||!s->enter||!s->leave||!s->is_busy||!s->blocked||!s->read||!s->write||!s->is_current(s->ctx))return reject(r,M10V_ERROR_BRIDGE_UNAVAILABLE);if(!s->enter(s->ctx))return reject(r,M10V_ERROR_BUSY);if(!s->is_current(s->ctx)){s->leave(s->ctx);return reject(r,M10V_ERROR_BRIDGE_UNAVAILABLE);}return 0;}
 static int fresh(const m10v_extension_services*s,m10v_extension_snapshot*out){if(!s->is_current(s->ctx))return M10V_ERROR_BRIDGE_UNAVAILABLE;int code=s->read(s->ctx,out);if(code)return code;return s->is_current(s->ctx)&&m10v_extensions_valid(out)?0:M10V_ERROR_BRIDGE_UNAVAILABLE;}
-static int matches(const m10v_extension_snapshot*a,const m10v_extension_snapshot*b){if(a->available!=b->available)return 0;for(unsigned i=0;i<M10V_EXTENSION_FIELDS;i++)if((a->available&(1u<<i))&&a->values[i]!=b->values[i])return 0;return 1;}
+static int matches(const m10v_extension_snapshot*a,const m10v_extension_snapshot*b){
+#if M10V_R28
+ if(a->film_id!=b->film_id)return 0;
+#endif
+ if(a->available!=b->available)return 0;for(unsigned i=0;i<M10V_EXTENSION_FIELDS;i++)if((a->available&(1u<<i))&&a->values[i]!=b->values[i])return 0;return 1;}
 static void complete(m10v_extension_owner*o,m10v_extension_record*r,unsigned status,unsigned code,const m10v_extension_snapshot*s){result(&r->result,status,code,s);if(status!=M10V_OPERATION_UNKNOWN){o->cache=*r;o->cache.present=1;r->present=0;}}
 int m10v_extensions_apply(const m10v_extension_patch*p,const m10v_extension_services*s,m10v_extension_result*out){
  if(!out)return M10V_ERROR_INVALID_RECIPE;if(!p)return reject(out,M10V_ERROR_INVALID_RECIPE);int code=acquire(s,out);if(code)return code;

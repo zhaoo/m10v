@@ -5,6 +5,8 @@ from package_gremote_connection import ROOT, _audit_elf, _candidate, _film_pack,
 from package_gr3_roll_log import LOG_START, android_apk, diagnostic_startup
 
 APK_SHA256 = '77965cf4fab8a79699d0a1df35d3f2da087db5e505a8f4ec34ddff2478c5b6fd'
+R28_APK_SHA256 = '021e1aa91ddaef70506e08cd9a947a7a13ae331330835b6b3c04543b305fa6a9'
+R28_GUIDE = ROOT/'docs/testing/2026-12-12-gr3-r28.md'
 R20_START = LOG_START.replace(b'R16', b'R20').replace(b'r16', b'r20')
 R20_TTL = diagnostic_startup().replace(b'R16', b'R20').replace(b'r16', b'r20')
 INSTRUCTIONS = '''M10V GR III 2.10 R21 光标切卷 / 裁切蒙版修复测试包（2026-12-01）
@@ -67,7 +69,11 @@ def reviewable_source_patch(native):
         'docs/superpowers/plans/2026-12-01-gr3-per-film-wb.md',
         'docs/testing/2026-12-01-gr3-five-controls-r22.md',
         'docs/superpowers/specs/2026-12-01-gr3-five-native-adjustments-design.md',
-        'docs/superpowers/plans/2026-12-01-gr3-five-native-adjustments.md'}
+        'docs/superpowers/plans/2026-12-01-gr3-five-native-adjustments.md',
+        'docs/testing/2026-12-10-gr3-crop-r26.md'}
+    if native.get('companion',{}).get('extensions',{}).get('features',{}).get('r28'):
+        wanted.update({'contracts/extensions-r28.json','tests/test_gr3_assist_r28_arm.py',
+                       'docs/testing/2026-12-12-gr3-r28.md','docs/testing/2026-12-10-gr3-crop-r27.md'})
     wanted.update(n for n in pending if n.startswith('tests/test_gr3_dng_') or n=='node/gr3-dng-filter.test.mjs' or n in ('scripts/gr3_immutable_overlap.py','tests/test_gr3_immutable_overlap.py','tests/test_gr3_roll_dng_canonical_arm.py','docs/testing/2026-12-02-gr3-dng-filter-r25.md'))
     for name in sorted(set(pending)&wanted):
         diff=subprocess.run(['git','diff','--no-index','--binary','--','/dev/null',name],cwd=ROOT,capture_output=True)
@@ -82,7 +88,7 @@ def package(candidate, apk, output, iteration=None):
     receipt, firmware, native, identity = _candidate(candidate)
     five_controls=bool(native.get('film_adjustments'))
     white_balance=native.get('per_film_white_balance')
-    need(iteration in (None,'R24','R25') and (iteration!='R24' or white_balance), 'unsupported diagnostic iteration')
+    need(iteration in (None,'R24','R25','R26','R28') and (iteration!='R24' or white_balance), 'unsupported diagnostic iteration')
     if white_balance:
         need(five_controls and white_balance.get('schema')=='m10v-gr3-per-film-wb/v1' and
              white_balance.get('range')==[-14,14] and white_balance.get('final_axes')is True and
@@ -103,14 +109,20 @@ def package(candidate, apk, output, iteration=None):
          'R20 requires the read-only JPEG/review diagnostic suffix')
     need(native['roll_capture'].get('review_handoffs') == 'native-publication-playback-display-v2',
          'R20 requires real review publication/Playback/display checkpoints')
-    need(sha(apk.read_bytes()) == APK_SHA256, 'R20 requires the frozen formal GRemote 1.2.15 APK')
+    r28 = iteration == 'R28'
+    need(r28 == bool(native['companion']['extensions']['features'].get('r28')), 'R28 feature/iteration mismatch')
+    if r28:
+        need(white_balance and 'm10v_r28_dim_drive' in native['symbols'] and
+             native['companion']['extensions']['available']==0xffffffff and
+             native['dng_filter']['capture']['second_pass_metadata_bytes']==160, 'incomplete R28 firmware')
+    need(sha(apk.read_bytes()) == (R28_APK_SHA256 if r28 else APK_SHA256), 'wrong signed GRemote APK for this iteration')
     need('m10v_settings_controller_shutdown_config' in native['symbols'] and
          receipt.get('power_images',{}).get('shutdown_album_menu',{}).get('entries') == 3,
          'R21 requires the current three-image shutdown album and its existing menu row')
     sources = require_current_sources(receipt)
     revision = subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT).decode().strip()
     source_patch = reviewable_source_patch(native)
-    menu_version=9 if iteration=='R25' else 8
+    menu_version=9 if iteration in ('R25','R26','R28') else 8
     menu = (ROOT/f'web/gr3/MENU-R{menu_version}.M10').read_bytes()
     menu_meta = json.loads((ROOT/f'web/gr3/MENU-R{menu_version}.json').read_text())
     need(sha(menu) == menu_meta['sha256'] and struct.unpack_from('<4sIII', menu) ==
@@ -151,17 +163,40 @@ def package(candidate, apk, output, iteration=None):
 新版 M10VT*.BIN 使用版本2记录。回退旧包时需同时恢复升级前的配置备份，旧包不会识别新版WB记录。
 06_DIAGNOSTICS 内附离线回归记录和 Python3 日志解码器，仅需标准库；可运行 python3 read_gr3_debug_log.py --help 查看用法。请同时保留原始BIN日志，解析后的文本不能替代原始文件。
 '''
-    if iteration in ('R24','R25'):
+    if iteration in ('R24','R25','R26','R28'):
         instructions=instructions.replace('R23 逐卷白平衡','R24 调参响应 / 白平衡返回修复 / 逐卷白平衡').replace('2026-12-01','2026-12-02')
         instructions+='\nR24 修复检查：持续按方向键调整五项参数，检查尺标和画面连续响应。成功调参/白平衡移动不再逐步写SD诊断页，仍逐次保存并验证配置；失败及恢复默认保留诊断。白平衡确认/取消后检查返回Fn、再次进入、再返回取景，日志film.wb.return记录父路由与保留实例。请勿继续使用已复现故障的R23包。\n'
         instructions=instructions.replace('新增日志420–424及426记录白平衡进入尝试、移动、保存、取消、胶卷与存档身份','日志420、422–424、426–427记录白平衡进入尝试、保存、取消、返回、胶卷与存档身份')
         instructions=instructions.replace('日志 detail.change 的参数 30–34 为上述五项，解码值已转换为 -4 至 +4。','调参失败仍记录 film.fn.write.* 的目标与结果；成功步不逐项写SD日志。')
         instructions+='\n回传时请另外保留SD卡根目录 M10VT*.BIN 配置双页，便于核对最终参数值；不要用空文件替代缺失文件。\n'
-    if iteration=='R25':
+    if iteration in ('R25','R26','R28'):
         dng=native.get('dng_filter',{})
         need(dng.get('label')=='DNG滤镜' and dng.get('default')is False and dng.get('pipeline_ready')is True and dng.get('capture'), 'R25 requires completed native DNG integration')
         instructions=instructions.replace('R24 调参响应 / 白平衡返回修复 / 逐卷白平衡','R25 DNG滤镜 / 调参响应 / 白平衡返回修复 / 逐卷白平衡')
         instructions+='\nDNG滤镜：M10V设置中新增全局“DNG滤镜”，默认关闭。关闭时保留机身白平衡、原厂DNG元数据和原厂内嵌预览；JPEG与相机取景继续使用所选滤镜。开启时沿用原先DNG效果。设置不随胶卷或U档切换，确认后双页保存，取消不改。\n测试顺序：先只拍JPEG，再DNG、RAW+JPEG；分别检查关/开，切卷、重启后的开关值，以及相册回放、连拍、胶卷计数。关闭并拍RAW+JPEG时，DNG原厂预览与JPEG滤镜需要原生ISP分别处理，额外耗时待真机测量；没有CPU整图调色。\n必要日志：430记录开关保存，431记录每张DNG处理阶段、机身白平衡快照、保留空间和预览结果。若预览保留失败，本张JPEG+DNG均走原厂处理，日志标记stock-fallback和负错误码，下一张恢复。没有逐帧或逐按键新增SD日志。另请回传卡根目录 DNGFLT0.BIN、DNGFLT1.BIN（存在的文件）和同张DNG/JPEG；没有照片也不影响安装测试。\n本包为待真机验证候选，未宣称真实成片、性能或兼容性已经验证。\n'
+    if iteration=='R26':
+        installation=INSTRUCTIONS[INSTRUCTIONS.index('安装\n'):INSTRUCTIONS.index('本次检查\n')]
+        instructions='''M10V GR III 2.10 R26 裁剪／相册回放测试候选（2026-12-10）
+仅适用于 GR III 2.10，基于线上 R25 / main 33f1414，在 develop 开发。
+修复已在原 R25 固件离线复现的 RAW+JPEG 双遍处理输入视图复用缺陷；保留 R25 胶卷、独立调参/白平衡、DNG滤镜、菜单和其他功能，Live 仍不可用。
+用户反馈“即时回放正常，之后按播放键进相册才偏移”。当前未获得原始JPG/DNG或真机对照，不能认定上述缺陷是这一现象的唯一根因，不能声称相册偏移已实机修复。
+本包需要匹配固件和服务；菜单沿用 R9，GRemote 沿用 1.2.15，已有同版本 App 可继续使用。日志沿用 R20 文件名前缀，以 manifest 中的 identity、固件SHA和build_id识别本候选。
+
+'''+installation+'''本次检查
+1. 固定机位，在画面中心放十字标记、四角放不同标记。记下当前画幅、保存格式及“M10V设置 → DNG滤镜”的值。
+2. 3:2、RAW+JPEG、DNG滤镜关闭，依次拍28/35/50mm。分别比较取景、即时回放、按播放键进相册、导出到手机/电脑的原始JPEG中心。测试只对新拍照片有效，不会修复卡上历史文件。
+3. 再检查JPEG-only、DNG滤镜开启的RAW+JPEG，以及常用XPan/6×7；先记住旧设置，完成后可恢复。检查首张、连续三张、回放返回和重启。
+4. 若仍偏移，保留同张原始JPG和DNG、焦距/画幅/DNG滤镜设置，以及M10VMN*.BIN、M10VCP*.BIN、M10VIO*.BIN和M10V目录中实际生成的R20*.TXT。缺失文件不必造空文件。只有日志、截图或即时回放均不能替代原始照片与内嵌预览对照。
+
+修复只增加两遍原生处理之间的160字节描述信息保存/恢复；不增加整图CPU调色或像素复制。真实相册效果、拍摄耗时、连拍和兼容性待这个包实测。
+06_DIAGNOSTICS包含离线结果及日志解码器；原厂R25对照用例故意失败的记录单独标为r25-crop-red.log，不代表R26测试失败。全工程历史失败与本次相关回归分开记录。
+
+恢复
+关机后恢复备份的R25固件、匹配服务及STARTUP.TTL启动段，保留其他插件、个人配置、自定义LUT和照片。请勿同时保留两段M10V启动命令，不在同次开机热重启服务。
+本包未发布、未自动写卡或刷机；当前状态 WAITING_FOR_USER_VALIDATION。
+'''
+    if r28:
+        instructions=R28_GUIDE.read_text()
     files = {'开始前必读.txt':instructions.encode(),
         'provenance/source.patch':source_patch,
         '01_FIRMWARE/SD_ROOT/fwdc239b.bin':firmware,
@@ -175,9 +210,16 @@ def package(candidate, apk, output, iteration=None):
         'provenance/runtime-manifest.json':json.dumps(native,indent=2).encode(),
         'provenance/service-receipt.json':json.dumps(service,indent=2).encode(),
         'provenance/film-pack-audit.json':json.dumps(film_audit,indent=2).encode()}
-    if white_balance:
+    if white_balance and not r28:
         files['06_DIAGNOSTICS/read_gr3_debug_log.py']=(ROOT/'scripts/read_gr3_debug_log.py').read_bytes()
-        files['06_DIAGNOSTICS/测试记录.md']=(ROOT/('docs/testing/2026-12-02-gr3-dng-filter-r25.md' if iteration=='R25' else 'docs/testing/2026-12-02-gr3-controls-wb-r24.md' if iteration=='R24' else 'docs/testing/2026-12-01-gr3-per-film-wb-r23.md')).read_bytes()
+        files['06_DIAGNOSTICS/测试记录.md']=(ROOT/('docs/testing/2026-12-10-gr3-crop-r26.md' if iteration=='R26' else 'docs/testing/2026-12-02-gr3-dng-filter-r25.md' if iteration=='R25' else 'docs/testing/2026-12-02-gr3-controls-wb-r24.md' if iteration=='R24' else 'docs/testing/2026-12-01-gr3-per-film-wb-r23.md')).read_bytes()
+    if iteration=='R26':
+        evidence=ROOT/'builds/gr3-crop-r26-20261210'
+        summary=json.loads((evidence/'final-offline-verification.json').read_text())
+        need(summary['firmwareSha256']==sha(firmware) and summary['criticalArmPassed']>=22 and summary['dngComponentPassed']>=58 and not summary['newFailures'], 'R26 offline evidence does not match this firmware')
+        need(native['dng_filter']['capture'].get('second_pass_metadata_bytes')==160,'R26 input geometry recovery absent')
+        for name in ('final-offline-verification.json','critical-arm.log','dng-components.log','node-tests.log','r25-crop-red.log','texture-preservation.json','source-freeze.json','r25-known-node-failures.json'):
+            files['06_DIAGNOSTICS/离线验证/'+name]=(evidence/name).read_bytes()
     if iteration=='R25':
         evidence=ROOT/'builds/gr3-dng-filter-r25-20261202'
         summary=json.loads((evidence/'final-offline-verification.json').read_text())
@@ -207,6 +249,32 @@ def package(candidate, apk, output, iteration=None):
         provenance['diagnosticIteration']='R24'
     if iteration=='R25':
         provenance.update(label='R25 native DNG filter isolation and retained R24 controls fixes',diagnosticIteration='R25',dngFilter=native['dng_filter'])
+    if iteration=='R26':
+        provenance.update(label='R26 centered focal crop between native DNG/JPEG passes',diagnosticIteration='R26',dngFilter=native['dng_filter'])
+    if r28:
+        evidence=candidate.parent
+        summary=json.loads((evidence/'final-offline-verification.json').read_text())
+        contract=(ROOT/'contracts/extensions-r28.json').read_bytes()
+        digest=sha(json.dumps(json.loads(contract),sort_keys=True,separators=(',',':')).encode())
+        with zipfile.ZipFile(apk) as app:
+            need(digest.encode() in app.read('lib/arm64-v8a/libapp.so') and digest.encode() in elf,
+                 'R28 service and GRemote protocol hash differ')
+        need(summary['firmwareSha256']==sha(firmware) and summary['apkSha256']==sha(apk_bytes)
+             and summary['assistPassed']>=9 and summary['criticalArmPassed']>=19 and
+             summary['dngComponentPassed']>=64 and summary['identicalTextureAssets']==85 and
+             summary['controlsPassed']>=112 and summary['flutterPassed']>=826 and
+             summary['cameraTested'] is False, 'R28 verification evidence missing')
+        files['06_DIAGNOSTICS/read_gr3_debug_log.py']=(ROOT/'scripts/read_gr3_debug_log.py').read_bytes()
+        files['06_DIAGNOSTICS/测试记录.md']=R28_GUIDE.read_bytes()
+        for name in ('final-offline-verification.json','assist.log','controls.log','critical-arm.log',
+                     'dng-components.log','diagnostic-arm.log','node-tests.log','texture-preservation.json'):
+            files['06_DIAGNOSTICS/离线验证/'+name]=(evidence/name).read_bytes()
+        files['provenance/extensions-r28.json']=contract
+        files['provenance/gremote.patch']=(evidence/'gremote.patch').read_bytes()
+        provenance.update(label='R28 GR III dim AF, battery percentage and GRemote controls',
+            diagnosticIteration='R28',dngFilter=native['dng_filter'],apkVersion='1.2.16+53',
+            gremoteBase=summary['gremoteBase'],extensionContractHash=digest,
+            status='WAITING_FOR_USER_VALIDATION')
     files['构建来源.json']=(json.dumps(provenance,ensure_ascii=False,indent=2)+'\n').encode()
     manifest={'schema':'m10v-gr3-controls-diagnostic-package/v1',**provenance,
               'files':{name:{'sha256':sha(data),'bytes':len(data)} for name,data in files.items()}}
@@ -231,6 +299,6 @@ def package(candidate, apk, output, iteration=None):
 if __name__ == '__main__':
     parser=argparse.ArgumentParser(description=__doc__)
     for name in ('candidate','apk','output'):parser.add_argument('--'+name,type=Path,required=True)
-    parser.add_argument('--iteration',choices=['R24','R25'])
+    parser.add_argument('--iteration',choices=['R24','R25','R26','R28'])
     args=parser.parse_args()
     print(json.dumps(package(args.candidate,args.apk,args.output,iteration=args.iteration),ensure_ascii=False,indent=2))

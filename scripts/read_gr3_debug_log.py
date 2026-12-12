@@ -47,6 +47,7 @@ FILM_SELECTION_TRACE={
  383:('film.fn.native-routing',('controller','route','parent_route','native_flag128')),
 }
 EVENTS.update({event:row[0] for event,row in FILM_SELECTION_TRACE.items()})
+EVENTS.update({432:'assist.status',434:'assist.remote.write'})
 EVENTS.update({420:'film.wb.open',421:'film.wb.move',422:'film.wb.save',423:'film.wb.cancel',424:'film.wb.identity',426:'film.wb.entry-attempt',427:'film.wb.return',431: "dng.capture", 430:'dng.filter.save'})
 
 ASPECT_DIAGNOSTIC_FIELDS={

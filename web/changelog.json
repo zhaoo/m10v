@@ -2,6 +2,21 @@
   "schema": "m10v-changelog/v1",
   "releases": [
     {
+      "version": "2026.12.12.1",
+      "date": "2026-12-12",
+      "title": "GR III R28 弱光对焦、电量百分比与裁切回放修复",
+      "changes": [
+        "新增弱光对焦优化，保留机身原有合焦判定。取景及 M10V 菜单支持显示电量百分比。",
+        "修复关闭 DNG 滤镜拍摄 RAW+JPEG 时，裁切构图在即时回放与相册中偏移的问题。预览保留失败时恢复原厂单遍处理。",
+        "配套 GRemote 1.2.16 可开关两项拍摄辅助和全局 DNG 滤镜，设置本卷五项调色与独立白平衡，并支持拍摄配方保存、应用和撤销。",
+        "修复手机识别相机能力时可能将胶卷库误判为只读的问题。"
+      ],
+      "notice": "仅适用 GR III 2.10。请从正式完整包同时更新固件、SD 服务和手机应用。弱光优化及电量显示每次开机默认开启。保留验收版诊断日志，Live 动态照片仍不可用。",
+      "commit": null,
+      "evidence": "current",
+      "evidence_url": null
+    },
+    {
       "version": "2026.12.02.1",
       "date": "2026-12-02",
       "title": "GR III R25：独立白平衡与 DNG 滤镜控制",
@@ -13,9 +28,9 @@
         "发布已验收 R25 正式完整包，沿用同一相机运行体并保留必要日志，配套 R9 菜单与 GRemote 1.2.15。"
       ],
       "notice": "用户已确认本次 GR III R25 测试包全部正常。正式包逐字节保留已验收固件、服务及资源；RAW+JPEG关闭DNG滤镜需额外原厂处理，不编造耗时数据。App Live 延续不可用。",
-      "commit": null,
-      "evidence": "current",
-      "evidence_url": null
+      "commit": "33f141472a68e285b8e014f97d9c0b470b6654ad",
+      "evidence": "source",
+      "evidence_url": "https://github.com/zhaoo/m10v/commit/33f141472a68e285b8e014f97d9c0b470b6654ad"
     },
     {
       "version": "2026.11.25.3",

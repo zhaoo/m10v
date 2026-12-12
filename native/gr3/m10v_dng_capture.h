@@ -20,6 +20,10 @@ typedef struct {
  uint32_t shapes[3][8],coded[2][6];
  m10v_dng_plan_result plan_info;
  m10v_dng_native_plan plan;
+ /* Original Develop banks, before first-pass BackResize aliases/crops them.
+  * Appended to preserve all existing private tail offsets. */
+ uint32_t input_shapes[5][8];
+ uint32_t original_plan;
 } m10v_dng_capture_shot;
 _Static_assert(sizeof(m10v_dng_capture_shot)<=M10V_DNG_CAPTURE_BYTES,"DNG private recipe tail");
 static __attribute__((unused)) int m10v_dng_capture_stock_inline(uint32_t recipe){

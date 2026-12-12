@@ -32,7 +32,11 @@ static void snapshot_json(m10v_companion_server*s,writer*w,const m10v_companion_
  text(w,"],\"globals\":{\"stamp\":");number(w,snap->state.stamp);text(w,",\"format\":");number(w,snap->state.format);text(w,",\"corner\":");number(w,snap->state.corner);text(w,",\"color\":");number(w,snap->state.color);text(w,",\"filmNameStamp\":");number(w,snap->state.reserved&1u);text(w,"}}}");
 }
 static void extension_json(m10v_companion_server*s,writer*w,const m10v_extension_snapshot*snap){
- text(w,"{\"schema\":\"" M10V_EXTENSIONS_SCHEMA "\",\"contractHash\":\"" M10V_EXTENSIONS_HASH "\",\"instanceId\":");hex(w,s->config->instance_id,16);text(w,",\"buildId\":");hex(w,s->config->build_id,32);text(w,",\"bootId\":");hex(w,s->auth.boot,16);text(w,",\"revision\":");hex(w,snap->revision,32);text(w,",\"busy\":");text(w,snap->busy?"true":"false");text(w,",\"supported\":[");unsigned count=0;
+ text(w,"{\"schema\":\"" M10V_EXTENSIONS_SCHEMA "\",\"contractHash\":\"" M10V_EXTENSIONS_HASH "\",\"instanceId\":");hex(w,s->config->instance_id,16);text(w,",\"buildId\":");hex(w,s->config->build_id,32);text(w,",\"bootId\":");hex(w,s->auth.boot,16);text(w,",\"revision\":");hex(w,snap->revision,32);
+#if M10V_R28
+ text(w,",\"activeFilmId\":");number(w,snap->film_id);
+#endif
+ text(w,",\"busy\":");text(w,snap->busy?"true":"false");text(w,",\"supported\":[");unsigned count=0;
  for(unsigned i=0;i<M10V_EXTENSION_FIELDS;i++)if(snap->available&(1u<<i)){if(count++)text(w,",");quoted(w,m10v_extension_names[i]);}text(w,"],\"values\":{");count=0;
  for(unsigned i=0;i<M10V_EXTENSION_FIELDS;i++)if(snap->available&(1u<<i)){if(count++)text(w,",");quoted(w,m10v_extension_names[i]);text(w,":");number(w,snap->values[i]);}text(w,"}}");
 }

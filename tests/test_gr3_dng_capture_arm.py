@@ -161,6 +161,48 @@ class DngCaptureArmTests(unittest.TestCase):
         self.assertEqual(self.word(self.r+0x1c),self.original_plan)
         self.assertEqual(self.call('stock',self.r),1)
 
+    def test_second_develop_restores_full_input_after_native_center_crop(self):
+        # Original BackResize mode0 copies its cropped scratch descriptor back
+        # over the Develop source. A second Develop must start from full banks.
+        for width,height in ((6000,4000),(4800,3200),(3360,2240)):
+            with self.subTest(width=width,height=height):
+                self.setUp()
+                e=self.e;r=self.r
+                self.call('prepare',r);self.allocate();self.previews()
+                for index in range(5):
+                    e.u.mem_write(r+0x70+32*index,struct.pack('<4I6H4B',
+                        1,0x73000000+index*0x100000,0x74000000+index*0x100000,0,
+                        6000,4000,6016,4000,0,0,2,0,0,0))
+                original=bytes(e.u.mem_read(r+0x70,160))
+                self.attach()
+                module=e.alloc(0x8b00)
+                e.w32(module+0x8a44,self.si)
+                e.u.mem_write(self.si+0xb38,struct.pack('<HH',width,height))
+                e.call(0x534fec98,module,r+0x70,0)
+                # The actual mode0 continuation at534ff494..49c copies this
+                # native scratch into source; bind main as the alias branch.
+                e.call(0x536a3d84,r+0x70,module+0x8a48)
+                e.call(0x536a3d84,r+0xb0,module+0x8a48)
+                cropped=bytes(e.u.mem_read(r+0x70,32))
+                self.assertEqual(struct.unpack_from('<HH',cropped,16),(width,height))
+                displacement=((4000-height)//2)*6016+(6000-width)//2
+                self.assertEqual(self.word(r+0x74),0x73000000+displacement)
+                self.assertEqual(self.call('encoded',r+0x9b8),1)
+                self.assertEqual(bytes(e.u.mem_read(r+0x70,160)),original)
+                e.call(0x5350e624,r,4)
+                self.assertEqual(self.word(r+0x984),0x73000000)
+                self.assertEqual(self.word(r+0x988),0x74000000)
+                self.assertEqual(e.assertions,[])
+
+    def test_failed_retention_restores_input_for_the_stock_second_pass(self):
+        self.call('prepare',self.r);self.allocate();self.previews()
+        original=bytes(self.e.u.mem_read(self.r+0x70,160))
+        self.attach()
+        self.e.w32(self.r+0x74,0x73001234)
+        self.e.w32(self.r+0x178+12,0x5000)  # Native encoded size exceeds capacity.
+        self.assertEqual(self.call('encoded',self.r+0x9b8),0xfffffffd)  # ARM r0: -3.
+        self.assertEqual(bytes(self.e.u.mem_read(self.r+0x70,160)),original)
+
     def test_on_and_jpeg_only_keep_original_size_plan_and_processing(self):
         for enabled,jpeg,raw in ((1,1,1),(0,1,0)):
             with self.subTest(enabled=enabled,jpeg=jpeg,raw=raw):
@@ -206,7 +248,13 @@ class DngCaptureArmTests(unittest.TestCase):
 
     def test_attach_failure_is_stock_and_reports_once_at_safe_codec_boundary(self):
         self.assertEqual(self.call('prepare',self.r),1)
+        self.assertNotEqual(self.word(self.r+0x1c),self.original_plan)
         self.call('attach',self.r) # Native producer invariant fault: no resource bound.
+        self.assertEqual(self.word(self.r+0x1c),self.original_plan,
+                         'pre-Develop fallback must not leave the duplicate Develop in the schedule')
+        self.assertEqual(self.call('prepare',self.r),1)
+        self.assertEqual(self.word(self.r+0x1c),self.original_plan,
+                         'retry must not reinstall the abandoned two-pass schedule')
         self.assertEqual(self.call('stock',self.r),1)
         self.assertEqual(self.word(self.r+0x57f8+16),5)
         self.previews()

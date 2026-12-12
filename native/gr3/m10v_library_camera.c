@@ -498,6 +498,48 @@ int m10v_camera_library_adjustments(const m10v_library_state *state,uint32_t slo
  if(v!=p->version||!m10v_adjust_valid(value))return 0;
  *packed=value;return 1;
 }
+#if M10V_R28
+/* Remote transactions own an odd preview generation. Read the matching
+ * verified journal, never the live preview (which may show a transient roll). */
+static int remote_record(uint32_t fs,uint32_t box,const m10v_library_state *s,adjust_record *r){
+ if(!fs||box>6)return 0;
+ if(adjust_read(fs,box,r)||(box&&adjust_read(fs,0,r)))
+  return box==active_box()&&s->sequence==r->state.sequence&&s->crc==r->state.crc;
+ /* Only migrate a pre-adjustment state when a matching cache independently
+  * confirms all ten slots are neutral. A failed read must not erase peers. */
+ preview_cache *p=preview_owner();
+ if(!p||!p->version||p->box!=box||p->state.sequence!=s->sequence||p->state.crc!=s->crc)return 0;
+ for(unsigned i=0;i<M10V_SLOT_COUNT;i++){
+  if(p->profiles[i].adjustments)return 0;
+  r->values[i]=0;
+ }
+ r->magic=0x3141544du;copy(&r->state,s);
+ return active_box()==box;
+}
+int m10v_camera_library_remote_read(const m10v_library_state *s,uint32_t slot,uint32_t *out){
+ adjust_record r;
+ if(slot>=M10V_SLOT_COUNT||!s->slots[slot].film||!remote_record(filesystem(),active_box(),s,&r))return 0;
+ *out=r.values[slot];return 1;
+}
+/* AppMain already owns the mutation lock. Publish on mutation_end. */
+int m10v_camera_library_remote_adjust(uint32_t slot,uint32_t packed){
+ m10v_library_state s;adjust_record r;
+ uint32_t fs=filesystem(),box=active_box();
+ if(slot>=M10V_SLOT_COUNT||!m10v_adjust_valid(packed)||m10v_camera_library_read_current(&s)||
+    !m10v_library_valid(&s)||!s.slots[slot].film||s.sequence==UINT32_MAX||
+    !remote_record(fs,box,&s,&r))return -1;
+ uint32_t id=s.slots[slot].film;
+ if((id==75||M10V_D76(id)||id==314||id==315||id==328||id==291)&&
+    ((r.values[slot]^packed)&0xf00u))return -1;
+ uint32_t token=m10v_companion_ui_storage_enter(1);
+ if(!token)return -1;
+ r.version=2;r.values[slot]=packed;r.state.sequence++;
+ r.state.crc=state_crc(&r.state,offsetof(m10v_library_state,crc));
+ int result=adjust_write(fs,box,&r);
+ if(!m10v_companion_ui_storage_leave(token)||active_box()!=box||result)return -5;
+ return 0;
+}
+#endif
 int m10v_camera_library_adjust(m10v_library_state *state,uint32_t slot,uint32_t field,uint32_t value){
  if(!ram(state,sizeof(*state))||!m10v_library_valid(state)||slot>=M10V_SLOT_COUNT||
     !state->slots[slot].film||field>5||(field<5?value>8:!m10v_adjust_valid(value<<20)||value>0x7ffu)||state->sequence==UINT32_MAX)return M10V_LIBRARY_INVALID;

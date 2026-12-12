@@ -13,7 +13,7 @@ exit 0
 '''
 FORBIDDEN = (b'R17WORK.TXT', b'R17FAULT.TXT', b'R17_ELF_ENTRY', b'R16WORK.TXT', b'R16FAULT.TXT', b'm10v-worker-1101.log', b'R16_ELF_ENTRY', b'ROLL_DIAG', b'ROLL_SD', b'R19_REVIEW', b'R19_STAGE', b'R19_BANK')
 
-def package(candidate, apk, output):
+def package(candidate, apk, output, release_name=None):
     candidate, apk, output = Path(candidate), Path(apk), Path(output)
     need(not output.exists(), 'output already exists')
     receipt, firmware, native, identity = _candidate(candidate)
@@ -27,10 +27,17 @@ def package(candidate, apk, output):
     need(not native['roll_capture'].get('review_diagnostic') and not native['roll_capture'].get('review_handoffs') and
          not any(name in native['symbols'] for name in ('m10v_roll_camera_jpeg_wait', 'm10v_roll_camera_jpeg_return', 'm10v_roll_camera_review')),
          'diagnostic capture observers remain linked')
-    menu = (ROOT/'web/gr3/MENU-R8.M10').read_bytes()
-    menu_meta = json.loads((ROOT/'web/gr3/MENU-R8.json').read_text())
+    dng = native.get('dng_filter')
+    menu_version = dng.get('artwork_version') if dng else 8
+    need(menu_version in (8, 9) and (not dng or menu_version == 9 and dng.get('pipeline_ready') is True),
+         'unsupported formal menu or DNG contract')
+    menu = (ROOT/f'web/gr3/MENU-R{menu_version}.M10').read_bytes()
+    menu_meta = json.loads((ROOT/f'web/gr3/MENU-R{menu_version}.json').read_text())
     need(sha(menu) == menu_meta['sha256'] and struct.unpack_from('<4sIII', menu) ==
-         (b'MNU8', 8, menu_meta['record_count'], len(menu)), 'menu resource differs')
+         (f'MNU{menu_version}'.encode(), menu_version, menu_meta['record_count'], len(menu)),
+         'menu resource differs')
+    if release_name is not None:
+        need(re.fullmatch(r'R[0-9]+', release_name) is not None, 'invalid formal release name')
     with tempfile.TemporaryDirectory(prefix='gr3-formal-') as temporary:
         work = Path(temporary)
         service = build_service(work/'service', candidate_dir=candidate, hotspot_pairing=True,
@@ -46,7 +53,8 @@ def package(candidate, apk, output):
              'service memory budget exceeded')
         films, film_audit = _film_pack(work, identity)
         apk_bytes = android_apk(apk, identity, service)
-    instructions = '''M10V GR III 2.10 正式完整包
+    title = 'M10V GR III 2.10'+(f' {release_name}' if release_name else '')+' 正式完整包'
+    instructions = title + '''
 仅适用于 GR III 官方 2.10 基线，不适用于 IIIx、IV 或其他机型。
 Live 暂不可用，已关闭采集、缓存分配与接口；历史 Live 配置保留但不生效。胶卷模式、离线计数及锁定继续保留。
 ADJ 高亮胶卷的 Fn 设置绑定所选胶卷，不影响其他槽。拍摄中的胶卷锁定本卷画幅；请先暂停或收卷再切换 XPan/Half。Half 需先在效果中开启半格。
@@ -59,7 +67,13 @@ ADJ 高亮胶卷的 Fn 设置绑定所选胶卷，不影响其他槽。拍摄中
 相机须已启用 SD 脚本；服务每次开机只启动一次。异常时关机重开，勿在同次开机热重启。
 本包默认不生成启动、工作、故障、RAM 或 TTL 诊断日志，不自动写卡或刷机。旧诊断文件不会自动删除，其存在不代表本包仍在写日志。
 恢复：关机后恢复备份的 STARTUP.TTL 和固件，仅撤除本包 MCW1101 服务；保留其他插件、设置和照片。
-真机适用范围沿用已反馈的胶卷和连接结果；本次正式产物的离线验证不替代新增真机性能结论。
+恢复旧版本时，请同时恢复备份中与旧固件匹配的服务文件。
+'''
+    if release_name == 'R27':
+        instructions += '''
+R27 修复 DNG 滤镜关闭时的裁剪回退。RAW+JPEG 需要在首遍处理前回退时，相机恢复原厂单遍流程。
+升级后可关闭 DNG 滤镜，重新拍摄 35mm 和 50mm RAW+JPEG，核对即时回放、相机相册及原始文件。
+若某张照片进入原厂回退，该张 JPEG 和 DNG 均使用原厂色彩。R27 的裁剪效果待真机复测。
 '''
     files = {'开始前必读.txt': instructions.encode(),
         '01_FIRMWARE/SD_ROOT/fwdc239b.bin':firmware,
@@ -72,9 +86,14 @@ ADJ 高亮胶卷的 Fn 设置绑定所选胶卷，不影响其他槽。拍摄中
     manifest = {'schema':'m10v-gr3-formal-package/v1','model':'GR III','firmwareVersion':'2.10',
         'liveAvailable':False,'diagnosticsEnabled':False,'identity':identity,
         'sourceFingerprint':service['sourceFingerprint'],'firmwareSha256':sha(firmware),
+        'nativeSourceFingerprint':receipt.get('runtime_source_sha256'),
+        'integrationSourceFingerprint':receipt.get('integration_source_sha256'),
+        'configurationSha256':receipt.get('configuration_sha256'),'menuVersion':menu_version,
         'serviceSha256':sha(elf),'stackBoundBytes':service['reachableStackBoundBytes'],
         'staticStagingBytes':service['stagingStaticBytes'],'cameraTested':False,
         'files':{name:{'sha256':sha(data),'bytes':len(data)} for name,data in files.items()}}
+    if release_name is not None:
+        manifest['releaseName'] = release_name
     files['manifest.json']=(json.dumps(manifest,ensure_ascii=False,indent=2)+'\n').encode()
     files['SHA256SUMS']=''.join(f'{sha(data)}  {name}\n' for name,data in sorted(files.items())).encode()
     try:
@@ -97,5 +116,6 @@ if __name__ == '__main__':
     parser.add_argument('--candidate',type=Path,required=True)
     parser.add_argument('--apk',type=Path,required=True)
     parser.add_argument('--out',type=Path,required=True)
+    parser.add_argument('--release-name')
     args=parser.parse_args()
-    print(json.dumps(package(args.candidate,args.apk,args.out),ensure_ascii=False,indent=2))
+    print(json.dumps(package(args.candidate,args.apk,args.out,args.release_name),ensure_ascii=False,indent=2))

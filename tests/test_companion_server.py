@@ -7,7 +7,7 @@ class Server(unittest.TestCase):
  @classmethod
  def setUpClass(cls):
   cls.temp=tempfile.TemporaryDirectory();cls.addClassCleanup(cls.temp.cleanup);d=Path(cls.temp.name);cls.exe=d/'server'
-  result=subprocess.run(['clang','-std=c11','-Wall','-Wextra','-Werror','-DM10V_COMPANION_HOST_TEST','-I',str(ROOT/'native/companion'),*[str(ROOT/'native/companion'/f) for f in ['auth.c','http_parser.c','json.c','operations.c','http_server.c','linux_io.c','transaction.c','film_upload.c','extensions.c','extensions_json.c']],*[str(ROOT/'native/gr3'/f) for f in ['m10v_library.c','halation_core.c','film_5207.c','film_harman.c','film_curated.c','film_newstocks.c','film_style_filters_0.c','film_style_filters_1.c','film_d76_0.c','film_d76_1.c','m10v_sd_library.c']],str(ROOT/'tests/support_companion_server.c'),'-o',str(cls.exe)],capture_output=True,text=True)
+  result=subprocess.run(['clang','-std=c11','-Wall','-Wextra','-Werror','-DM10V_COMPANION_HOST_TEST',*getattr(cls,'extra_flags',[]),'-I',str(ROOT/'native/companion'),*[str(ROOT/'native/companion'/f) for f in ['auth.c','http_parser.c','json.c','operations.c','http_server.c','linux_io.c','transaction.c','film_upload.c','extensions.c','extensions_json.c']],*[str(ROOT/'native/gr3'/f) for f in ['m10v_library.c','halation_core.c','film_5207.c','film_harman.c','film_curated.c','film_newstocks.c','film_style_filters_0.c','film_style_filters_1.c','film_d76_0.c','film_d76_1.c','m10v_sd_library.c']],str(ROOT/'tests/support_companion_server.c'),'-o',str(cls.exe)],capture_output=True,text=True)
   if result.returncode:raise AssertionError(result.stderr)
  def setUp(self):
   env=dict(os.environ);self.key=KEY;self.key_id='fixture-key'

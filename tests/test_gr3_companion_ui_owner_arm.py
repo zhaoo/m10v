@@ -219,7 +219,7 @@ class ProductionWhiteBalance(ProductionOwner):
   m.run(self.symbols['m10v_companion_ui_init'],owner);wire=m.word(owner+0x6400+16)
   m.run(self.symbols['m10v_companion_ui_start'],owner);self.exchange(m,wire,2,1,bytes([7]*16))
   code,state=self.exchange(m,wire,4,5);self.assertEqual(code,0)
-  contract=bytes.fromhex((ROOT/'native/companion/extensions.h').read_text().split('M10V_EXTENSIONS_HASH "')[1].split('"')[0])
+  contract=bytes.fromhex('23a5ca8eaa31e77be7a915270937c65968554df965d092c5372380739ecea81e')  # v1 without R28
   for index,(field,value) in enumerate(((25,12),(26,15))):
    patch=bytes([8+index]*16)+bytes([7]*16)+contract+state[-32:]+struct.pack('<II',field,value)
    code,state=self.exchange(m,wire,6+2*index,6,patch);self.assertEqual(code,0)
@@ -244,7 +244,7 @@ class ProductionWhiteBalance(ProductionOwner):
   m.run(self.symbols['m10v_companion_ui_start'],owner);self.exchange(m,wire,2,1,bytes([7]*16))
   code,state=self.exchange(m,wire,4,5);self.assertEqual(code,0)
   self.assertTrue(struct.unpack_from('<I',state,12)[0]&(1<<28))
-  contract=bytes.fromhex((ROOT/'native/companion/extensions.h').read_text().split('M10V_EXTENSIONS_HASH "')[1].split('"')[0])
+  contract=bytes.fromhex('23a5ca8eaa31e77be7a915270937c65968554df965d092c5372380739ecea81e')  # v1 without R28
   texture=2|(3<<2)|(4<<4)|(2<<7)|(9<<9)
   patch=bytes([18]*16)+bytes([7]*16)+contract+state[-32:]+struct.pack('<II',28,texture)
   code,state=self.exchange(m,wire,6,6,patch)

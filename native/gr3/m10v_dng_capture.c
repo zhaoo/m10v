@@ -7,6 +7,10 @@
 #define WORKSPACE_BYTES 0x52840u
 #define RGB_BYTES 57600u
 #define SI_BYTES 0x74270u
+#define DNG_JPEG_REQUESTED 1u
+#define DNG_REPORT_ATTACH_FAILURE 0x10000u
+#define DNG_INPUT_SHAPES_SAVED 0x20000u
+#define DNG_STOCK_PLAN_RESTORED 0x40000u
 static int bytes(uint32_t p,uint32_t n){return p>=0x55000000u&&n<=0x2b000000u&&p<=0x80000000u-n;}
 static int ram(uint32_t p,uint32_t n){return !(p&3u)&&bytes(p,n);}
 static uint32_t word(uint32_t p){return *(const uint32_t *)(uintptr_t)p;}
@@ -43,7 +47,8 @@ int m10v_dng_capture_prepare(uint32_t r){
  if(s->magic==M10V_DNG_CAPTURE_MAGIC&&s->owner==r){
   if(s->phase==M10V_DNG_BYPASS)return 0;
   if(s->si!=word(r+0x44c8u))return -1;
-  if(s->flags&1u)*(uint32_t *)(uintptr_t)(r+0x1cu)=(uint32_t)(uintptr_t)&s->plan;
+  if((s->flags&DNG_JPEG_REQUESTED)&&!(s->flags&DNG_STOCK_PLAN_RESTORED))
+   *(uint32_t *)(uintptr_t)(r+0x1cu)=(uint32_t)(uintptr_t)&s->plan;
   return 1;
  }
  uint32_t si=word(r+0x44c8u),request=word(r+0x5cu),mode=word(r+0x18u);
@@ -67,6 +72,7 @@ int m10v_dng_capture_prepare(uint32_t r){
  int plan=m10v_dng_plan_build((const void *)(uintptr_t)original,&s->plan,mode,&s->plan_info);
  if(plan!=M10V_DNG_PLAN_OK)return plan;
  s->body=packed;s->flags=q[12]|((uint32_t)q[13]<<8);s->workspace=WORKSPACE_BYTES;
+ s->original_plan=original;
  s->reserve_bytes=63u+aligned(SI_BYTES)+(q[12]?aligned(thumb)+aligned(preview)+aligned(RGB_BYTES):0u);
  s->phase=M10V_DNG_PREPARED;s->result=0;s->bank=s->stock_si=0;
  __atomic_store_n(&s->magic,M10V_DNG_CAPTURE_MAGIC,__ATOMIC_RELEASE);
@@ -85,8 +91,24 @@ void m10v_dng_capture_attach(uint32_t r){
  if(!s||s->phase!=M10V_DNG_PREPARED)return;
  m10v_film_identity *lease=m10v_film_identity_owned(s->si);
  m10v_adjust_shot *a=m10v_adjust_shot_owned(s->si);
- if(!lease||!a||!ram(word(r+0x310u),s->workspace+s->reserve_bytes)){(void)stock_failure(s,-7);return;}
- s->generation=lease->generation;s->bank=word(r+0x310u);
+ uint32_t bank=word(r+0x310u);
+ if(!lease||!a||!ram(bank,s->workspace+s->reserve_bytes)){
+  /* The original and expanded plans agree up to and including their first
+   * Develop task. The native producer selects its module after this hook.
+   * Restore the original plan before any duplicated work is submitted. */
+  if((s->flags&DNG_JPEG_REQUESTED)&&word(r+0x14u)<=s->plan_info.prefix_begin&&
+     word(r+0x1cu)==(uint32_t)(uintptr_t)&s->plan){
+   *(uint32_t *)(uintptr_t)(r+0x1cu)=s->original_plan;
+   s->flags|=DNG_STOCK_PLAN_RESTORED;
+  }
+  (void)stock_failure(s,-7);
+  return;
+ }
+ s->generation=lease->generation;s->bank=bank;
+ if(s->flags&DNG_JPEG_REQUESTED){
+  copy(s->input_shapes,(const void *)(uintptr_t)(r+0x70u),sizeof(s->input_shapes));
+  s->flags|=DNG_INPUT_SHAPES_SAVED;
+ }
  copy(s->adjustment,a,16);
  const uint8_t *p=(const void *)(uintptr_t)s->si;
  s->filtered_si=p[0x76d]|((uint32_t)p[0x76e]<<8)|((uint32_t)p[0x794]<<16);
@@ -97,6 +119,15 @@ void m10v_dng_capture_attach(uint32_t r){
 }
 int m10v_dng_capture_stock(uint32_t r){return m10v_dng_capture_stock_inline(r);}
 static void filtered(m10v_dng_capture_shot *s){
+ /* Native mode0 BackResize replaces source with its centered crop; other
+  * modes can replace destination/preview descriptors. Develop reuses these
+  * plane addresses on its next pass, so restore the original bank views.
+  * Retained DNG descriptors were copied separately before this transition.
+  * Only 160 bytes of metadata move; no pixel, RAW or allocation is touched. */
+ if(s->flags&DNG_INPUT_SHAPES_SAVED){
+  copy((void *)(uintptr_t)(s->owner+0x70u),s->input_shapes,sizeof(s->input_shapes));
+  s->flags&=~DNG_INPUT_SHAPES_SAVED;
+ }
  uint8_t *p=(void *)(uintptr_t)s->si;
  p[0x76d]=(uint8_t)s->filtered_si;p[0x76e]=(uint8_t)(s->filtered_si>>8);
  p[0x794]=(uint8_t)(s->filtered_si>>16);
@@ -115,6 +146,10 @@ static int retained(const m10v_dng_capture_shot *s){
  * already-claimed roll generation, but never tag this stock photo as a film.
  * No partial retained descriptor is published and no abort opcode is invented. */
 static int stock_failure(m10v_dng_capture_shot *s,int reason){
+ if(s->flags&DNG_INPUT_SHAPES_SAVED){
+  copy((void *)(uintptr_t)(s->owner+0x70u),s->input_shapes,sizeof(s->input_shapes));
+  s->flags&=~DNG_INPUT_SHAPES_SAVED;
+ }
  m10v_adjust_shot *a=m10v_adjust_shot_owned(s->si);
  m10v_film_identity *lease=m10v_film_identity_owned(s->si);
  uint32_t *payload=m10v_photo_recipe_owned(s->si,lease);
@@ -126,15 +161,15 @@ static int stock_failure(m10v_dng_capture_shot *s,int reason){
  *(uint8_t *)(uintptr_t)(s->si+0x71248u+0x77cu)=11;
  *(uint8_t *)(uintptr_t)(word(s->owner+0x5cu)+12u)=(uint8_t)s->flags;
  s->stock_si=0;s->stock_rgb=0;s->result=reason;
- if(reason==-7)s->flags|=0x10000u; /* First safe worker reports attach failure once. */
+ if(reason==-7)s->flags|=DNG_REPORT_ATTACH_FAILURE;
  __atomic_store_n(&s->phase,M10V_DNG_FAILED,__ATOMIC_RELEASE);
  return reason;
 }
 int m10v_dng_capture_encoded(uint32_t c){
  m10v_dng_capture_shot *s=context_shot(c,0x9b8u);
  if(!s)return 0;
- if(s->phase==M10V_DNG_FAILED&&(s->flags&0x10000u)){
-  s->flags&=~0x10000u;return s->result;
+ if(s->phase==M10V_DNG_FAILED&&(s->flags&DNG_REPORT_ATTACH_FAILURE)){
+  s->flags&=~DNG_REPORT_ATTACH_FAILURE;return s->result;
  }
  if(s->phase!=M10V_DNG_STOCK)return 0;
  uint32_t r=s->owner,base=aligned(s->bank+s->workspace),end=s->bank+s->workspace+s->reserve_bytes;

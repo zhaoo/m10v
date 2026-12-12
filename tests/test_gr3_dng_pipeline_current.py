@@ -18,7 +18,7 @@ class DngPipelineCurrentTests(unittest.TestCase):
  adjusted_fixture=five.FiveControlsPipelineTests.adjusted_fixture
  make=five.FiveControlsPipelineTests.make
  def word(self,e,p):return struct.unpack('<I',e.u.mem_read(p,4))[0]
- def ready(self,jpeg=1,stage=1,raw=1,policy=0):
+ def ready(self,jpeg=1,stage=1,raw=1,policy=0,input_views=None):
   self.assertTrue(self.manifest.get('dng_filter',{}).get('capture'))
   e,r,o,f,si,q,data,owner=self.adjusted_fixture([0,2,6,8,1],stage,66,white_balance=(0,28))
   e.w32(q,0x53d0fe60);e.u.mem_write(q+12,bytes((jpeg,raw)))
@@ -39,17 +39,64 @@ class DngPipelineCurrentTests(unittest.TestCase):
    elif at==0x536bbc30:result=self.pool_owner
    elif at==0x536bbcc0:result=0
    elif at==0x536a9e8c:self.waits.append(at);result=0
-   elif at==self.manifest['symbols']['m10v_debug_batch']:
+   elif at==self.manifest['symbols'].get('m10v_debug_batch'):
     count=u.reg_read(A.UC_ARM_REG_R1);ptr=u.reg_read(A.UC_ARM_REG_R0)
     self.debug.extend(struct.unpack('<5I',u.mem_read(ptr+20*i,20)) for i in range(count));result=0
-   elif at==self.manifest['symbols']['m10v_debug_log']:result=0
+   elif at==self.manifest['symbols'].get('m10v_debug_log'):result=0
    else:return
    u.reg_write(A.UC_ARM_REG_R0,result);u.reg_write(A.UC_ARM_REG_PC,u.reg_read(A.UC_ARM_REG_LR))
   e.u.hook_add(UC_HOOK_CODE,services)
+  # Native resource3 binds these views before reservation/producer attach.
+  # This fixture substitutes that allocation; do not snapshot zero headers
+  # and only invent descriptors after the first pass has already started.
+  self.e=e;self.r=r;core.DngCaptureArmTests.previews(self)
+  if input_views is not None:e.u.mem_write(r+0x70,input_views)
   e.call(0x5352125c,self.pool_owner,r)
   self.assertEqual(e.u.reg_read(A.UC_ARM_REG_R0),1)
   return e,r,o,f,si,q,data,owner
- def producer(self,e,r,kind):
+ def test_delivered_second_pass_restores_centered_crop_source_before_setup4(self):
+  for w,h in ((4800,3200),(3360,2240)):
+   with self.subTest(width=w,height=h):
+    views=b''.join(struct.pack('<4I6H4B',1,0x73000000+i*0x100000,
+      0x74000000+i*0x100000,0,6000,4000,6016,4000,0,0,2,0,0,0) for i in range(5))
+    e,r,o,f,si,q,data,owner=self.ready(input_views=views)
+    self.producer(e,r,19)  # Genuine installed producer performs attach/freeze.
+    self.make(e,r,o,f)
+    self.e=e;self.r=r;core.DngCaptureArmTests.previews(self)
+    e.u.mem_write(r+0x70,views)
+    module=e.alloc(0x8b00);e.w32(module+0x8a44,si)
+    e.u.mem_write(si+0xb38,struct.pack('<HH',w,h))
+    e.call(0x534fec98,module,r+0x70,0)
+    # Execute the exact original mode0 continuation, including its copy call.
+    e.u.reg_write(A.UC_ARM_REG_R5,r+0x70)
+    e.u.reg_write(A.UC_ARM_REG_R9,module+0x8a48)
+    e.u.emu_start(0x534ff494,0x534ff4a0,count=10000)
+    self.assertEqual(e.u.reg_read(A.UC_ARM_REG_PC),0x534ff4a0)
+    self.assertEqual(self.word(e,r+0x74),0x73000000+((4000-h)//2)*6016+(6000-w)//2)
+    self.assertEqual(self.call(e,'m10v_dng_capture_encoded',r+0x9b8),1)
+    self.assertEqual(bytes(e.u.mem_read(r+0x70,160)),views)
+    e.call(0x5350e624,r,4)
+    self.assertEqual(self.word(e,r+0x984),0x73000000)
+    self.assertEqual(self.word(e,r+0x988),0x74000000)
+    self.assertEqual(e.assertions,[])
+ def test_delivered_attach_failure_uses_original_single_pass_before_first_develop(self):
+  e,r,o,f,si,q,data,owner=self.ready()
+  # The reservation fixture exercises allocation. Remove its bank binding
+  # at producer entry to reproduce the observed attach rejection.
+  native_plan=e.alloc(0x4000);e.call(0x53511418,native_plan,1)
+  bank=self.word(e,r+0x310);self.assertNotEqual(bank,0)
+  self.assertNotEqual(self.word(e,r+0x1c),native_plan+0x408)
+  e.w32(r+0x310,0)
+  self.producer(e,r,19,expect_plan_change=True)
+  restored=self.word(e,r+0x1c)
+  self.assertEqual(bytes(e.u.mem_read(restored,0x404)),
+                   bytes(e.u.mem_read(native_plan+0x408,0x404)))
+  e.w32(r+0x310,bank)
+  self.encoded(e,r)
+  self.assertEqual(bytes(e.u.mem_read(q+12,2)),b'\1\1')
+  self.assertEqual(self.word(e,r+0x1c),restored)
+  self.assertEqual(e.assertions,[])
+ def producer(self,e,r,kind,expect_plan_change=False):
   plan=self.word(e,r+0x1c)
   indexes=[i for i in range(128) if self.word(e,plan+4+4*i)==1 and struct.unpack('<H',e.u.mem_read(plan+0x204+2*i,2))[0]==kind]
   self.assertTrue(indexes);e.w32(r+0x14,indexes[0])
@@ -62,7 +109,8 @@ class DngPipelineCurrentTests(unittest.TestCase):
   h=e.u.hook_add(UC_HOOK_CODE,services)
   try:e.call(0x5351ea9c,owner,r)
   finally:e.u.hook_del(h)
-  self.assertEqual(seen,[r+0x3b0+24*kind]);self.assertEqual(self.word(e,r+0x1c),plan)
+  self.assertEqual(seen,[r+0x3b0+24*kind])
+  self.assertEqual(self.word(e,r+0x1c)!=plan,expect_plan_change)
  def encoded(self,e,r):
   self.e=e;self.r=r
   core.DngCaptureArmTests.previews(self)
@@ -161,7 +209,7 @@ class DngPipelineCurrentTests(unittest.TestCase):
    self.assertEqual(self.call(e,'m10v_isp_frame_recipe_grain_settings',context,params,phase),0)
    self.assertEqual(self.word(e,params+0x20),0)
    self.assertEqual(bytes(e.u.mem_read(values,12)),native)
- def test_completed_dng_logs_once_after_native_wait_including_failure(self):
+ def test_completed_dng_respects_diagnostics_mode_after_native_wait(self):
   for fail in (False,True):
    with self.subTest(fail=fail):
     e,r,o,f,si,q,data,owner=self.ready();self.producer(e,r,19)
@@ -171,7 +219,10 @@ class DngPipelineCurrentTests(unittest.TestCase):
     try:self.encoded(e,r)
     finally:e.u.hook_del(h)
     facts=[row for row in self.debug if row[0]==431]
-    self.assertEqual(len(facts),3)
-    self.assertEqual(facts[0][2:4],(0,5 if fail else 3))
-    self.assertEqual(facts[2][3],0xfffffffd if fail else 1)
+    if self.manifest['debug_mode']:
+     self.assertEqual(len(facts),3)
+     self.assertEqual(facts[0][2:4],(0,5 if fail else 3))
+     self.assertEqual(facts[2][3],0xfffffffd if fail else 1)
+    else:
+     self.assertEqual(facts,[])
     self.assertEqual(self.waits,[0x536a9e8c])

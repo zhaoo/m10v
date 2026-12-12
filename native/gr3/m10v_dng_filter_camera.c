@@ -23,6 +23,66 @@ static dng_cache *current(void){
  dng_cache *c=cache(owner);
  return c&&c->magic==0x31434744u&&c->owner==owner?c:0;
 }
+#if M10V_R28
+/* The last owner word is session-only; it is never serialized in DNGFLT.
+ * Bits 0/1 select dim AF drive and the charge overlay. Upper bits are an
+ * edit generation for remote compare-and-swap. */
+uint32_t m10v_dng_filter_camera_assist(void){
+ dng_cache *c=current();return c?__atomic_load_n(&c->reserved,__ATOMIC_ACQUIRE)&3u:4u;
+}
+uint32_t m10v_dng_filter_camera_assist_generation(void){
+ dng_cache *c=current();return c?__atomic_load_n(&c->reserved,__ATOMIC_ACQUIRE)>>2:0;
+}
+uint32_t m10v_dng_filter_camera_generation(void){
+ dng_cache *c=current();return c?c->store.sequence:0;
+}
+int m10v_dng_filter_camera_set_assist(uint32_t mode){
+ dng_cache *c=current();if(!c||mode>3)return -1;
+ uint32_t v=__atomic_load_n(&c->reserved,__ATOMIC_RELAXED);
+ __atomic_store_n(&c->reserved,((v+4u)&~3u)|mode,__ATOMIC_RELEASE);
+ return 0;
+}
+/* This is reached only on the unsigned-high drive level 3 path. The stock
+ * peak, rise, motor limits and every bright-light path are unchanged. */
+uint32_t m10v_dng_filter_camera_af_drive(void){
+ return (m10v_dng_filter_camera_assist()&1u)?2u:3u;
+}
+/* GR III 2.10 power telemetry. Treat a racing producer, invalid report,
+ * native warning level or external supply as unavailable. No UI writes here. */
+uint32_t m10v_dng_filter_camera_charge(void){
+ const volatile uint32_t *holder=(const volatile uint32_t *)0x55348f70u;
+ if(!(*(const volatile uint8_t *)0x55349090u&1))return 0;
+ uint32_t service=*holder;
+ if(!roll_sd_ram(service,0xb0))return 0;
+ const volatile uint32_t *s=(const volatile uint32_t *)(uintptr_t)service;
+ uint32_t index=s[0xac/4];
+ if(index&0x8000u)return 0;
+ uint32_t buffer=s[0x5c/4+(index&1u)];
+ if(!roll_sd_ram(buffer,8))return 0;
+ uint32_t report=*(const volatile uint32_t *)(uintptr_t)(buffer+4);
+ if(s[0xac/4]!=index||*holder!=service)return 0;
+ uint32_t level=(report>>16)&15u,pct=report>>24;
+ return (report&15u)==1u&&level>=2&&level<=4&&pct<=100?pct:0;
+}
+/* Both callers validate a 720x480 or 360x240 RGBA surface first. */
+void m10v_dng_filter_camera_digits(volatile uint32_t *dst,uint32_t stride,uint32_t scale,uint32_t value){
+ static const uint8_t rows[11][7]={
+  {14,17,19,21,25,17,14},{4,12,4,4,4,4,14},{14,17,1,2,4,8,31},
+  {30,1,1,14,1,1,30},{2,6,10,18,31,2,2},{31,16,16,30,1,1,30},
+  {14,16,16,30,17,17,14},{31,1,2,4,8,8,8},{14,17,17,14,17,17,14},
+  {14,17,17,15,1,1,14},{17,21,2,4,8,21,17}};
+ if(!value||value>100||(scale!=1&&scale!=2)||stride<360*scale)return;
+ uint32_t tens=value*205u>>11;
+ uint8_t digits[4]={value==100?1:11,tens==10?0:tens,value-10*tens,10};
+ for(uint32_t y=0;y<11;y++)for(uint32_t x=0;x<31;x++){
+  uint32_t d=x/8,k=x%8,n=digits[d];
+  uint32_t ink=(n<11&&k>=1&&k<=5&&y>=2&&y<=8&&(rows[n][y-2]&(32u>>k)))?
+   (value<=20?0xff7ac4eau:0xffffffffu):0xd0202020u;
+  for(uint32_t j=0;j<scale;j++)for(uint32_t i=0;i<scale;i++)
+   dst[(y*scale+j)*stride+x*scale+i]=ink;
+ }
+}
+#endif
 static uint32_t filesystem(void){
  uint32_t manager=((uint32_t (*)(void))0x535847d8u)();
  if(!roll_sd_ram(manager,24))return 0;
@@ -111,6 +171,9 @@ int m10v_dng_filter_camera_refresh(uint32_t owner){
 void m10v_dng_filter_camera_init(uint32_t owner){
  dng_cache *c=cache(owner);if(!c)return;
  for(uint32_t i=0;i<sizeof(*c)/4;i++)((uint32_t *)c)[i]=0;
+#if M10V_R28
+ c->reserved=3;
+#endif
  c->owner=owner;c->magic=0x31434744u;
  (void)m10v_dng_filter_camera_refresh(owner);
 }

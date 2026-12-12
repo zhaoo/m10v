@@ -1,5 +1,8 @@
 /* Included by the owned settings view. Frames are straight RGBA and are
  * routed through the same native icon blitter as the film cards. */
+#if M10V_R28
+#include "m10v_dng_filter_camera.h"
+#endif
 enum { HUB_ROOT, HUB_FRAME, HUB_ERROR, HUB_BACK, HUB_NAME, HUB_DIAG, HUB_COUNT };
 enum { HUB_WIDTH=720, HUB_HEIGHT=480, HUB_PIXELS=HUB_WIDTH*HUB_HEIGHT,
  HUB_RECORDS_R5=384, HUB_CANISTER_FIRST=512, HUB_RECORDS_R8=HUB_CANISTER_FIRST+M10V_DIRECTORY_COUNT+2,
@@ -171,6 +174,10 @@ uint32_t m10v_settings_view_hub(m10v_settings_view *v,const m10v_hub_paint *pain
     }
   }
  }
+#if M10V_R28
+ if(ok&&paint->frame<4&&(m10v_dng_filter_camera_assist()&2u))
+  m10v_dng_filter_camera_digits(pixels+12*HUB_WIDTH+620,HUB_WIDTH,2,m10v_dng_filter_camera_charge());
+#endif
  v->widgets[HUB_VALID]=version;
  if(ok)((fn2)0x5339a9a0u)(v->widgets[HUB_FRAME],M10V_HUB_BITMAP_ID);
  visible(v->widgets[HUB_FRAME],ok);

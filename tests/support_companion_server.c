@@ -85,6 +85,9 @@ static int roll_photos(void *ctx,uint32_t cursor,m10v_roll_index_page *out){
 static const m10v_roll_index_source rolls={NULL,roll_latest,roll_photos};
 
 int main(void){
+#if M10V_R28
+ ext_state.film_id=34;
+#endif
  m10v_companion_server_config cfg={0};ext_io=(m10v_extension_services){.owner=&ext_owner,.is_current=is_current,.enter=enter,.leave=leave,.is_busy=busy,.blocked=ext_blocked,.read=ext_read,.write=ext_write};ext_state.available=M10V_EXTENSION_MASK;for(unsigned i=0;i<M10V_EXTENSION_FIELDS;i++)ext_state.values[i]=m10v_extension_min[i];ext_state.revision[0]=1;for(unsigned i=0;i<32;i++){cfg.key[i]=(uint8_t)i;cfg.build_id[i]=2;cfg.catalog_hash[i]=3;cfg.renderer_hash[i]=4;}for(unsigned i=0;i<16;i++)cfg.instance_id[i]=1;strcpy(cfg.key_id,"fixture-key");cfg.random=random_bytes;cfg.now_ms=m10v_linux_now_ms;cfg.operation_timeout_ms=getenv("M10V_TEST_MISMATCH")?10000:100;cfg.read_state=1;cfg.write_state=1;if(getenv("M10V_TEST_CURRENT")){const char *catalog=getenv("M10V_TEST_CATALOG_HASH"),*renderer=getenv("M10V_TEST_RENDERER_HASH");if(!catalog)catalog="653acf3c1b04db0ea2dd10114a1306b78bb4b584534945be8f9de9da25ebab4a";if(!renderer)renderer="80a4d357be06ff0e9510a20bef1035dc3e848ec585bd5d5cdee466c3980506a4";if(strlen(catalog)!=64||strlen(renderer)!=64||!m10v_unhex(catalog,32,cfg.catalog_hash)||!m10v_unhex(renderer,32,cfg.renderer_hash))return 2;}
  if(getenv("M10V_TEST_LIVE"))cfg.live=&live;
  if(getenv("M10V_TEST_ROLL_INDEX"))cfg.rolls=&rolls;

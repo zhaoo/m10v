@@ -1,6 +1,13 @@
 /* Included by the permanent AppMain owner. All calls execute on that owner;
  * Linux only exchanges bounded mailbox records. No capture path is changed. */
 #include "m10v_zoom_camera.h"
+#if M10V_R28
+#include "m10v_dng_filter_camera.h"
+#include "m10v_debug.h"
+extern uint32_t m10v_camera_library_box_id(void);
+extern int m10v_camera_library_remote_read(const m10v_library_state *,uint32_t,uint32_t *);
+extern int m10v_camera_library_remote_adjust(uint32_t,uint32_t);
+#endif
 #include "m10v_isp_effects_camera.h"
 #if M10V_TORN_ENABLED
 #include "m10v_torn_overlay.h"
@@ -125,6 +132,15 @@ static int extension_read(void*v,m10v_extension_snapshot*out){
   }
  }
 #endif
+#if M10V_R28
+ if(film.active_slot>=0&&m10v_camera_library_remote_read(&film.state,film.active_slot,&out->values[29]))
+  {out->available|=1u<<29;out->film_id=film.state.slots[film.active_slot].film;}
+ if(!m10v_dng_filter_camera_status()){
+  out->values[30]=m10v_dng_filter_camera_value();out->available|=1u<<30;
+ }
+ out->values[31]=m10v_dng_filter_camera_assist();
+ if(out->values[31]<=3)out->available|=1u<<31;
+#endif
  out->busy=(uint32_t)extension_busy(c);
  /* Bind every film byte/hash/sequence and all known extension generations.
   * A local change followed by restoring the value still invalidates CAS. */
@@ -134,12 +150,30 @@ static int extension_read(void*v,m10v_extension_snapshot*out){
  m10v_sha256_update(&hash,(const uint8_t*)&film.state,sizeof(film.state));
  m10v_sha256_update(&hash,(const uint8_t*)generations,sizeof(generations));
  m10v_sha256_update(&hash,(const uint8_t*)out,offsetof(m10v_extension_snapshot,revision));
+#if M10V_R28
+ uint32_t stamps[]={m10v_dng_filter_camera_assist_generation(),m10v_dng_filter_camera_generation(),m10v_camera_library_box_id(),(uint32_t)film.active_slot};
+ m10v_sha256_update(&hash,(const uint8_t *)stamps,sizeof(stamps));
+#endif
  m10v_sha256_finish(&hash,out->revision);
  return current(c)?0:M10V_ERROR_BRIDGE_UNAVAILABLE;
 }
 static int extension_write(void*v,uint32_t field,uint32_t value){
  ui_context*c=v;if(!current(c)||!c->locked||extension_busy(c)||extension_blocked(c))return M10V_IO_NOT_WRITTEN;
 #if M10V_COMPANION_EXT_WB
+#if M10V_R28
+ if(field>=29){
+  if(!m10v_extensions_writable(field,value))return M10V_IO_NOT_WRITTEN;
+  int result;
+  if(field==29){
+   int slot=active();if(slot<0)return M10V_IO_NOT_WRITTEN;
+   result=m10v_camera_library_remote_adjust((uint32_t)slot,value);
+  }else if(field==30){
+   result=m10v_dng_filter_camera_save(value);
+  }else result=m10v_dng_filter_camera_set_assist(value);
+  m10v_debug_log(434u,field,value,(uint32_t)result,c->store_generation);
+  return result<0&&result!=-5?M10V_IO_NOT_WRITTEN:result?M10V_IO_UNCERTAIN:M10V_IO_OK;
+ }
+#endif
  if(field==28){
   int slot=active();
   m10v_library_state state;
