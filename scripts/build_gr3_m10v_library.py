@@ -137,6 +137,7 @@ def link_object(elf, base, externals=None, prefix='m10v_library_', additional_ex
             else: raise ValueError('unsupported ARM relocation: ' + str(kind))
             struct.pack_into('<I', image, out_at, word)
     required = {
+        'm10v_adjust_isp_age': {'m10v_adjust_isp_age'},
         'm10v_adjust_isp_': {'m10v_adjust_isp_parameters','m10v_adjust_isp_clear','m10v_adjust_isp_freeze','m10v_adjust_isp_live','m10v_adjust_isp_white_balance','m10v_adjust_isp_age'},
         'm10v_c41_': {'m10v_c41_native_data'},
         'm10v_leica_': {'m10v_leica_native_data'},
@@ -389,7 +390,10 @@ def build(out_dir, base=0x540b6000, initial_state_hex=None, debug_mode=False, de
     out = Path(out_dir); out.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix='m10v-native-library-') as folder:
         folder = Path(folder); obj = folder / 'library.o'
-        subprocess.run([compiler, *render_flags, *profile_flags, '-DM10V_INITIAL_STATE_BYTES=' + ','.join(str(v) for v in initial), '-c', str(ROOT / 'native/gr3/m10v_library.c'), '-o', str(obj)],
+        # Size-optimize only the standalone GR III library, keeping the
+        # dedicated render kernels and the full roll package unchanged.
+        core_flags = [('-Os' if f=='-O2' else f) for f in render_flags] if camera_model=='gr3' and pure_isp_effects and not roll_device else render_flags
+        subprocess.run([compiler, *core_flags, *profile_flags, '-DM10V_INITIAL_STATE_BYTES=' + ','.join(str(v) for v in initial), '-c', str(ROOT / 'native/gr3/m10v_library.c'), '-o', str(obj)],
                        check=True, capture_output=True)
         spatial=b'';spatial_base=base+0x100;spatial_symbols={}
         if spatial_neon:

@@ -478,7 +478,7 @@ int m10v_isp_frame_recipe_begin(const void *context,void *tuning,void *info){
     s->busy=1;return 1;
 }
 #if M10V_ISP_NATIVE_LOOK
-#if M10V_PHOTO_RECIPE
+#if M10V_PHOTO_RECIPE || M10V_EXTERNAL_AGE
 extern int m10v_adjust_isp_age(m10v_isp_frame_target *,uint32_t);
 #else
 #include "m10v_age_isp.inc"

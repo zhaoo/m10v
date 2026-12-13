@@ -77,12 +77,23 @@ def build(out,rom,library_exports,owner_manifest,base=0x54180000,observer=True,p
             from scripts.build_gr3_companion_owner import identity_flags
             raw_flags+=['-DM10V_PHOTO_RECIPE=1','-DM10V_FILM_ADJUST=1',*identity_flags(photo_recipe_identity)]
             raw_exports+=('m10v_isp_frame_photo_recipe_insert','m10v_isp_frame_photo_recipe_write')
+        standalone_age = native_color and not photo_recipe and leica_native
+        if standalone_age: raw_flags.append('-DM10V_EXTERNAL_AGE=1')
         subprocess.run([compiler,*recipe_flags,*pure_flags,*raw_flags,'-DM10V_C41_EXTERNAL_DATA=1','-DM10V_LEICA_EXTERNAL_DATA=1','-DM10V_LEICA_NATIVE='+str(int(leica_native)),'-DM10V_MARLBORO_NATIVE='+str(int(native_color and producer_snapshot)),'-DM10V_FOUR_LOOKS_NATIVE='+str(int(four_looks_native)),'-DM10V_BORDER_SHOT='+str(int(border_snapshot)),'-DM10V_APPENDED_SLOTS='+str(int(appended_slots)),'-DM10V_ISP_SHARED_HDF='+str(int(shared_hdf)),'-DM10V_ISP_LIVE_COLOR='+str(int(live_color)),'-DM10V_ISP_RECIPE_COLOR_OBSERVER='+str(int(observer)),'-DM10V_ISP_RECIPE_COLOR_PRODUCER='+str(int(producer_snapshot)),'-DM10V_ISP_NATIVE_LOOK='+str(int(native_color)),'-DM10V_ISP_NATIVE_GRAIN_MODE='+str(int(native_grain)),'-c',str(src),'-o',str(obj)],check=True,capture_output=True)
         adjust_code=b'';adjust_exports={}
         if photo_recipe:
             adjust_obj=d/'adjust.o'
             subprocess.run([compiler,*recipe_flags,*raw_flags,'-DM10V_APPENDED_SLOTS='+str(int(appended_slots)),'-c',str(ROOT/'native/gr3/m10v_film_adjustments_isp.c'),'-o',str(adjust_obj)],check=True,capture_output=True)
             adjust_code,adjust_exports=link_object(adjust_obj.read_bytes(),base,externals={k:library_exports[k] for k in ('m10v_camera_library_adjustments',)},prefix='m10v_adjust_isp_',max_bytes=4096)
+            adjust_code+=bytes(-len(adjust_code)&15)
+        elif standalone_age:
+            # Keep the standalone recipe core within 64 KiB. Link its age
+            # coefficients separately, as in the full adjustment component.
+            age_obj=d/'age.o'
+            subprocess.run([compiler,*recipe_flags,'-DM10V_APPENDED_SLOTS='+str(int(appended_slots)),
+                '-include',str(ROOT/'native/gr3/m10v_library.h'),'-x','c','-c',
+                str(ROOT/'native/gr3/m10v_age_isp.inc'),'-o',str(age_obj)],check=True,capture_output=True)
+            adjust_code,adjust_exports=link_object(age_obj.read_bytes(),base,prefix='m10v_adjust_isp_age',max_bytes=1024)
             adjust_code+=bytes(-len(adjust_code)&15)
         core_code,exports=link_object(obj.read_bytes(),base+len(adjust_code),externals={**{k:library_exports[k] for k in required},**adjust_exports},prefix='m10v_isp_frame_',additional_exports=('m10v_isp_frame_identity_code','m10v_isp_frame_identity_clear','m10v_isp_frame_live_prepare','m10v_isp_frame_live_color','m10v_isp_frame_recipe_snapshot','m10v_isp_frame_recipe_state','m10v_isp_frame_recipe_begin','m10v_isp_frame_recipe_finish','m10v_isp_frame_recipe_producer','m10v_isp_frame_recipe_direction','m10v_isp_frame_recipe_completed','m10v_isp_frame_recipe_grain_settings','m10v_isp_frame_recipe_grain_done')+(('m10v_isp_multiaxis_apply','m10v_isp_native_look_prepare','m10v_isp_native_look_apply','m10v_isp_native_look_matches') if native_color else ())+raw_exports, max_bytes=67584 if photo_recipe else 65536)
         code=adjust_code+core_code

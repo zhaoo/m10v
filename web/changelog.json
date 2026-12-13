@@ -2,6 +2,19 @@
   "schema": "m10v-changelog/v1",
   "releases": [
     {
+      "version": "2026.12.13.2",
+      "date": "2026-12-13",
+      "title": "GR III R30 网页自选固件与正式完整包",
+      "changes": [
+        "优化 GR III 网页自选固件的胶卷库编译体积，保留固件空间和机型校验。",
+        "提供 R30 无日志完整包，含十款新滤镜、过期胶卷设置和 RAW+JPEG 回放修复。"
+      ],
+      "notice": "已下载 R30 无日志正式完整包的用户无需重新下载。网页自选固件与完整包功能范围不同。",
+      "commit": null,
+      "evidence": "current",
+      "evidence_url": null
+    },
+    {
       "version": "2026.12.13.1",
       "date": "2026-12-13",
       "title": "GR III R30 新增十款滤镜和过期胶卷",
@@ -12,9 +25,9 @@
         "正式完整包关闭机身及 SD 服务诊断日志，包含 R11 菜单和 GRemote 1.2.17。"
       ],
       "notice": "仅适用于 GR III 2.10。请备份并成套更新。关闭 DNG 滤镜时，若预览无法分离，DNG 内嵌预览也可能带有 JPEG 色彩，RAW 感光数据不变。",
-      "commit": null,
-      "evidence": "current",
-      "evidence_url": null
+      "commit": "21c6eb5dddfdf189ab6bf180c5b791cd6cb88e77",
+      "evidence": "source",
+      "evidence_url": "https://github.com/zhaoo/m10v/commit/21c6eb5dddfdf189ab6bf180c5b791cd6cb88e77"
     },
     {
       "version": "2026.12.12.2",
