@@ -92,7 +92,7 @@ void m10v_library_init(m10v_library_state *state) {
 }
 int m10v_library_valid(const m10v_library_state *state) {
     if (!state || state->magic != 0x5630314du || state->version != 5 ||
-        state->size != sizeof(*state) || (state->reserved & ~511u) || state->stamp > 2 ||
+        state->size != sizeof(*state) || (state->reserved & ~(511u|M10V_EXPIRY_MASK)) || !m10v_age_valid(M10V_EXPIRY(state)) || state->stamp > 2 ||
         state->format > 3 || state->corner > 3 || state->color > 3 || state->crc != checksum(state)) return 0;
     uint32_t migration_old=(state->reserved>>1)&15u,migration_new=(state->reserved>>5)&15u;
     if((!migration_old)!=(!migration_new)||migration_old>M10V_SLOT_COUNT||migration_new>M10V_SLOT_COUNT)return 0;

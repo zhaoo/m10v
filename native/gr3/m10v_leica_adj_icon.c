@@ -1,7 +1,7 @@
 #include <stdint.h>
 
 uint32_t m10v_leica_adj_icon_decode(uint32_t id, const uint32_t *artwork) {
-    if (id < 891u || id > 894u) return 0;
+    if (id < 891u || id > 904u) return 0;
     uint32_t *pixels = ((void *(*)(uint32_t))0x536af2a8u)(6400);
     if (!pixels) return 0;
     const uint32_t *palette = artwork + (id - 891u) * 104u;

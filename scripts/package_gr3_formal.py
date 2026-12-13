@@ -31,10 +31,14 @@ def package(candidate, apk, output, release_name=None):
     menu_version = dng.get('artwork_version') if dng else 8
     need(menu_version in (8, 9) and (not dng or menu_version == 9 and dng.get('pipeline_ready') is True),
          'unsupported formal menu or DNG contract')
+    if release_name == 'R30':
+        need(menu_version == 9 and 'm10v_camera_library_expiry' in native['symbols']
+             and native['resources']['texts'][-2:] == ['Bubblegum','Apollo'], 'R30 runtime mismatch')
+        menu_version = 11
     menu = (ROOT/f'web/gr3/MENU-R{menu_version}.M10').read_bytes()
     menu_meta = json.loads((ROOT/f'web/gr3/MENU-R{menu_version}.json').read_text())
     need(sha(menu) == menu_meta['sha256'] and struct.unpack_from('<4sIII', menu) ==
-         (f'MNU{menu_version}'.encode(), menu_version, menu_meta['record_count'], len(menu)),
+         (b'MN11' if menu_version==11 else f'MNU{menu_version}'.encode(), menu_version, menu_meta['record_count'], len(menu)),
          'menu resource differs')
     if release_name is not None:
         need(re.fullmatch(r'R[0-9]+', release_name) is not None, 'invalid formal release name')
@@ -68,6 +72,15 @@ ADJ 高亮胶卷的 Fn 设置绑定所选胶卷，不影响其他槽。拍摄中
 本包默认不生成启动、工作、故障、RAM 或 TTL 诊断日志，不自动写卡或刷机。旧诊断文件不会自动删除，其存在不代表本包仍在写日志。
 恢复：关机后恢复备份的 STARTUP.TTL 和固件，仅撤除本包 MCW1101 服务；保留其他插件、设置和照片。
 恢复旧版本时，请同时恢复备份中与旧固件匹配的服务文件。
+'''
+    if release_name == 'R30':
+        need(film_audit['count']==74 and set(range(335,345))<=set(film_audit['ids']), 'R30 films missing')
+        need(sha(apk_bytes)=='99f4522e0759b751d10cb4478c0033235a5c50eded22abe9eb8837097837ea8a','R30 app mismatch')
+        instructions += '''
+R30 请成套安装 R11 菜单、胶卷库、服务、固件与 GRemote 1.2.17。回退旧版请同时恢复升级前的配置备份。
+过期胶卷在 M10V → 效果内设置，适用于支持的内置扩展胶卷。ADJ 使用 Bubblegum 和 Apollo 短名称。
+RAW+JPEG 关闭 DNG 滤镜时，若无法分离预览，DNG 内嵌预览可能随 JPEG 着色，RAW 感光数据不变。
+实机验收对应带诊断的 R30。正式包关闭诊断后重编译，已进行离线检查。
 '''
     if release_name == 'R27':
         instructions += '''

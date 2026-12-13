@@ -1,8 +1,5 @@
 /* Included by the owned settings view. Frames are straight RGBA and are
  * routed through the same native icon blitter as the film cards. */
-#if M10V_R28
-#include "m10v_dng_filter_camera.h"
-#endif
 enum { HUB_ROOT, HUB_FRAME, HUB_ERROR, HUB_BACK, HUB_NAME, HUB_DIAG, HUB_COUNT };
 enum { HUB_WIDTH=720, HUB_HEIGHT=480, HUB_PIXELS=HUB_WIDTH*HUB_HEIGHT,
  HUB_RECORDS_R5=384, HUB_CANISTER_FIRST=512, HUB_RECORDS_R8=HUB_CANISTER_FIRST+M10V_DIRECTORY_COUNT+2,
@@ -36,7 +33,10 @@ static int hub_record_read(uint32_t fs,const uint32_t *v,uint32_t h,uint32_t siz
  if(r.x+r.w>HUB_WIDTH||r.y+r.h>HUB_HEIGHT||!r.w||!r.h)return 0;
  uint32_t indexed=index>=HUB_CANISTER_FIRST,words=r.w*r.h;
  if(indexed&&(full||r.x||r.y||r.w!=HUB_CANISTER_W||r.h!=HUB_CANISTER_H))return 0;
- uint32_t bytes=indexed?HUB_CANISTER_PALETTE*4+words:words*4;
+ /* R11 uses two 8-bit sheets. Expand backwards in the existing full
+  * bitmap after moving the trailing palette into the patch buffer. */
+ int sheet=full&&(index==15||index==49);
+ uint32_t bytes=(indexed||sheet)?HUB_CANISTER_PALETTE*4+words:words*4;
  if((full&&(r.x||r.y||words!=HUB_PIXELS))||(!full&&bytes>HUB_PATCH_BYTES)||
     r.offset<16+records*sizeof(r)||r.offset>size||bytes>size-r.offset)return 0;
  uint32_t *pixels=full?frame:scratch;
@@ -44,16 +44,30 @@ static int hub_record_read(uint32_t fs,const uint32_t *v,uint32_t h,uint32_t siz
  uint32_t hash=2166136261u;
  for(uint32_t i=0;i<bytes/4;i++)hash=(hash^pixels[i])*16777619u;
  if(hash!=r.hash)return 0;
+ if(sheet){
+  for(uint32_t i=0;i<256;i++)scratch[i]=pixels[HUB_PIXELS/4+i];
+  for(uint32_t i=HUB_PIXELS;i;i--)pixels[i-1]=scratch[((uint8_t*)pixels)[i-1]];
+ }
  if(!full&&!indexed)for(uint32_t y=0;y<r.h;y++)for(uint32_t x=0;x<r.w;x++)
   frame[(r.y+y)*HUB_WIDTH+r.x+x]=scratch[y*r.w+x];
  return 1;
 }
-static int hub_roll_art(uint32_t fs,const uint32_t *v,uint32_t h,uint32_t size,
+static int hub_roll_art(uint32_t fs,const uint32_t *v,uint32_t h,uint32_t size,uint32_t records,
                         const m10v_hub_paint *paint,uint32_t *frame,uint32_t *scratch){
  uint32_t film=paint->film,index=0;
  while(index<M10V_DIRECTORY_COUNT&&m10v_directory[index].id!=film)index++;
  if(index==M10V_DIRECTORY_COUNT&&film!=0x10016u){index++;film=0;}
- if(!hub_record_read(fs,v,h,size,HUB_RECORDS_R8,HUB_CANISTER_FIRST+index,0,frame,scratch)||
+ /* R8/R9 canisters precede the ten additions. Map by stable identity. */
+ if(records==578){
+  if(M10V_SERIES(film))film=0;
+  uint32_t old=0;
+  for(uint32_t i=0;i<M10V_DIRECTORY_COUNT;i++){
+   if(m10v_directory[i].id==film)break;
+   if(!M10V_SERIES(m10v_directory[i].id))old++;
+  }
+  index=old+(!film);
+ }
+ if(!hub_record_read(fs,v,h,size,records,HUB_CANISTER_FIRST+index,0,frame,scratch)||
     scratch[0]!=film)return 0;
  const uint8_t *tile=(const uint8_t *)(scratch+HUB_CANISTER_PALETTE);
  uint32_t display=paint->frame==M10V_HUB_ROLL_FRAME;
@@ -96,8 +110,9 @@ static int hub_load(uint32_t *frame,const m10v_hub_paint *paint){
     hub_read(fs,v,handle,0,header,sizeof(header))&&header[3]==size){
   uint32_t version=header[1],records=header[2];
   int legacy=header[0]==0x35554e4du&&version==5&&records==HUB_RECORDS_R5;
-  int extended=((header[0]==0x38554e4du&&version==8)||
-                (header[0]==0x39554e4du&&version==9))&&records==HUB_RECORDS_R8;
+  int extended=(((header[0]==0x38554e4du&&version==8)||
+                (header[0]==0x39554e4du&&version==9))&&records==578)||
+                (((header[0]==0x30314e4du&&version==10)||(header[0]==0x31314e4du&&version==11))&&records==HUB_RECORDS_R8);
   if((legacy||extended)&&size>=16+records*sizeof(hub_record)){
    ok=hub_record_read(fs,v,handle,size,records,paint->frame,1,frame,scratch);
    for(uint32_t i=0;ok&&i<7;i++)if(paint->patch[i])
@@ -106,7 +121,9 @@ static int hub_load(uint32_t *frame,const m10v_hub_paint *paint){
    if(ok&&extended&&paint->frame>=4&&paint->frame<8&&paint->film_index)
     ok=hub_record_read(fs,v,handle,size,records,paint->film_index,0,frame,scratch);
    if(ok&&extended&&paint->frame>=M10V_HUB_ROLL_FRAME&&paint->frame<=M10V_HUB_ROLL_ACTIVE)
-    ok=hub_roll_art(fs,v,handle,size,paint,frame,scratch);
+    ok=hub_roll_art(fs,v,handle,size,records,paint,frame,scratch);
+   if(ok&&version>=10&&paint->frame>=4&&paint->frame<8&&paint->marker_x)
+    ok=paint->marker_x<HUB_CANISTER_FIRST&&hub_record_read(fs,v,handle,size,records,paint->marker_x,0,frame,scratch);
    if(ok)ok=version;
   }
  }
@@ -152,7 +169,13 @@ uint32_t m10v_settings_view_hub(m10v_settings_view *v,const m10v_hub_paint *pain
   for(uint32_t i=HUB_DIRECTORY/4;i<HUB_SCRATCH/4;i++)pixels[i]=0;
   pixels[HUB_DIRECTORY/4+M10V_HUB_BITMAP_ID-M10V_CARD_FIRST]=heap+HUB_DESCRIPTOR;
   uint32_t height=M10V_HUB_ROW_HEIGHT,rows=7;
-  if(version>=8&&paint->frame>=4&&paint->frame<8){height=M10V_HUB_EFFECT_R6_HEIGHT;rows=8;}
+  if(version>=8&&paint->frame>=4&&paint->frame<8){height=version>=10?40:M10V_HUB_EFFECT_R6_HEIGHT;rows=version>=10?9:8;}
+  if(version==11&&paint->frame==49){
+   for(uint32_t y=139;y<351;y++)for(uint32_t x=34;x<686;x++){
+    uint32_t *px=pixels+y*HUB_WIDTH+x;
+    if(*px!=0xff1d1a17u)*px=0xff101010u+((*px>>1)&0x007f7f7fu);
+   }
+  }
   if(paint->focus<rows){
    uint32_t top=M10V_HUB_ROW_Y+paint->focus*height;
    for(uint32_t y=top;y<top+height-1;y++){
@@ -174,10 +197,6 @@ uint32_t m10v_settings_view_hub(m10v_settings_view *v,const m10v_hub_paint *pain
     }
   }
  }
-#if M10V_R28
- if(ok&&paint->frame<4&&(m10v_dng_filter_camera_assist()&2u))
-  m10v_dng_filter_camera_digits(pixels+12*HUB_WIDTH+620,HUB_WIDTH,2,m10v_dng_filter_camera_charge());
-#endif
  v->widgets[HUB_VALID]=version;
  if(ok)((fn2)0x5339a9a0u)(v->widgets[HUB_FRAME],M10V_HUB_BITMAP_ID);
  visible(v->widgets[HUB_FRAME],ok);

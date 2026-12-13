@@ -173,39 +173,13 @@ class Assist(unittest.TestCase):
         self.assertNotEqual(self.call(PREFIX+'set_assist',4),0)
         self.assertEqual(self.u.mem_read(DNG,28),original)
 
-    def test_charge_sources_busy_warning_and_invalid_percent(self):
-        p,b=0x55900000,0x55910000
-        self.put(0x55348f70,p)
-        self.put(p+0x5c,b,b+16)
-        self.put(b+4,(67<<24)|(3<<16)|1)
-        self.assertEqual(self.call(PREFIX+'charge'),0)
-        self.put(0x55349090,1)
-        self.assertEqual(self.call(PREFIX+'charge'),67)
-        for src,level,pct,index,expected in [(1,4,100,1,100),(1,2,1,1,1),(1,1,15,1,0),
-                (1,3,101,1,0),(2,3,55,1,0),(1,4,55,0x8001,0),(1,4,0,1,0)]:
-            self.put(p+0xac,index)
-            self.put(b+20,(pct<<24)|(level<<16)|src)
-            self.assertEqual(self.call(PREFIX+'charge'),expected)
-        self.put(0x55348f70,0x7ffffff0)
-        self.assertEqual(self.call(PREFIX+'charge'),0)
+    def test_percentage_renderer_removed(self):
+        self.assertNotIn(PREFIX+'digits',self.symbol)
 
-    def test_pixels_do_not_touch_row_padding(self):
-        p=0x55900004
-        for scale in (1,2):
-            stride=360*scale+8
-            for percent in (0,1,20,57,100,101):
-                length=4*stride*11*scale
-                self.u.mem_write(p-4,b'\x55'*(length+8))
-                self.call(PREFIX+'digits',p,stride,scale,percent)
-                data=self.u.mem_read(p-4,length+8)
-                self.assertEqual(data[:4]+data[-4:],b'\x55'*8)
-                for j in range(11*scale):
-                    row=data[4+j*4*stride:4+(j+1)*4*stride]
-                    start=31*scale*4 if 1<=percent<=100 else 0
-                    self.assertEqual(row[start:],b'\x55'*(len(row)-start))
-                    self.assertNotIn(b'\x55',row[:start])
+    def test_charge_source_removed(self):
+        self.assertNotIn(PREFIX+'charge',self.symbol)
 
-    def test_live_overlay_without_custom_grid_invalidates_and_retires(self):
+    def test_legacy_assist_bit_does_not_draw_without_custom_grid(self):
         live,canvas,bitmap,grid,pixels=0x55900000,0x55910000,0x55920000,0x55930000,0x55a00000
         p,b=0x55940000,0x55950000
         self.put(0x55348f70,p)
@@ -227,21 +201,17 @@ class Assist(unittest.TestCase):
             self.put(canvas+0x28,width,height)
             self.put(bitmap+4,width*height*4,pixels)
             self.u.mem_write(bitmap+0x18,struct.pack('<4H',width,height,width,height))
-            self.call(guide+'update',live)
-            self.call(guide+'prepare',canvas)
-            self.assertEqual(self.u.mem_read(canvas+0xa0,1),b'\1')
-            self.call(guide+'paint',canvas,bitmap)
             pos=pixels+scale*4*(19*width+318)
-            self.assertEqual(self.u.mem_read(pos,4),bytes.fromhex('202020d0'))
-            self.assertEqual(self.call(guide+'suppress_grid',grid,bitmap),0)
-            self.call(PREFIX+'set_assist',1)
-            self.call(guide+'update',live)
-            self.u.mem_write(canvas+0xa0,b'\0')
-            self.call(guide+'prepare',canvas)
-            self.assertEqual(self.u.mem_read(canvas+0xa0,1),b'\1')
-            self.put(pos,0)
-            self.call(guide+'paint',canvas,bitmap)
-            self.assertEqual(self.u.mem_read(pos,4),bytes(4))
+            for mode in (3,2,1,0):
+                self.call(PREFIX+'set_assist',mode)
+                self.u.mem_write(canvas+0xa0,bytes(1))
+                self.put(pos,0x12345678)
+                self.call(guide+'update',live)
+                self.call(guide+'prepare',canvas)
+                self.assertEqual(self.u.mem_read(canvas+0xa0,1),bytes(1))
+                self.call(guide+'paint',canvas,bitmap)
+                self.assertEqual(self.u.mem_read(pos,4),bytes.fromhex('78563412'))
+                self.assertEqual(self.call(guide+'suppress_grid',grid,bitmap),0)
 
     def test_contract_and_native_field_guards(self):
         contract=json.loads((ROOT/'contracts/extensions-r28.json').read_text())

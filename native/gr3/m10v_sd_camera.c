@@ -120,7 +120,8 @@ static int persist(const uint8_t *record,uint32_t id){
  if(M10V_STYLE(id))id=id-M10V_STYLE_FIRST+2;
  if(id==M10V_PIXEL_ID)id=1;
  if(id==M10V_CHAR_ID)id=0; /* dedicated M10VS00 snapshot; legacy 33..78 unchanged */
- name[5]=primary[8]=(char)('0'+id/10);name[6]=primary[9]=(char)('0'+id%10);
+ /* Keep the R25 decimal namespace. A0/A1 extend it without punctuation. */
+ name[5]=primary[8]=id>=100?'A':(char)('0'+id/10);name[6]=primary[9]=(char)('0'+id%10);
  if(snapshot_read(fs,primary,record))return 1;
  typedef int (*write_fn)(uint32_t,const char *,uint32_t,const void *);
  return ((write_fn)0x53825fa8u)(fs,name,M10V_SD_RECORD_BYTES,record)&&snapshot_read(fs,primary,record);

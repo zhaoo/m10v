@@ -211,7 +211,7 @@ uint32_t m10v_settings_controller_owner_size(void){
 extern uint32_t m10v_zoom_live_slot(void);
 extern int m10v_zoom_camera_snapshot(m10v_zoom_state *);
 #include "m10v_roll_device.h"
-enum { HUB_PAGE=12,HUB_HALF=5,HUB_ROLL_DISPLAY=6,HUB_ROLL_SETTINGS=7,HUB_LIVE=8,HUB_DNG=9,HUB_ROLL_CARD=5 };
+enum { HUB_PAGE=12,HUB_HALF=5,HUB_ROLL_DISPLAY=6,HUB_ROLL_SETTINGS=7,HUB_LIVE=8,HUB_DNG=9,HUB_EXPIRY=10,HUB_ROLL_CARD=5 };
 enum {
  ROLL_LIMIT_24=0,ROLL_LIMIT_36,ROLL_ASPECT,ROLL_CATALOG,ROLL_NEGATIVE,
  ROLL_CLOSE,ROLL_PAUSE,ROLL_PRIMARY,ROLL_OPTIONS
@@ -231,11 +231,11 @@ static m10v_settings_controller *roll_catalog_parent(m10v_settings_controller *p
 static const uint8_t roll_ratio[]={0,2,5,4};
 static int hub_extended(const m10v_settings_controller *p){
  uint32_t version=m10v_settings_view_hub_artwork(&p->view);
- return version==8||version==9;
+ return version==8||version==9||version==10||version==11;
 }
 static int hub_dng(const m10v_settings_controller *p){
 #if M10V_PHOTO_RECIPE
- return m10v_settings_view_hub_artwork(&p->view)==9;
+ return m10v_settings_view_hub_artwork(&p->view)>=9;
 #else
  (void)p;return 0;
 #endif
@@ -308,7 +308,8 @@ static m10v_settings_controller *hub(uint32_t owner){
 }
 static uint32_t hub_mask(const m10v_settings_controller *p){
  if(p->state.screen==1)return 0x2fu|(M10V_TORN_ENABLED?16u:0u)|
-  (m10v_settings_controller_ab_available()?64u:0u)|(hub_extended(p)?128u:0u);
+  (m10v_settings_controller_ab_available()?64u:0u)|(hub_extended(p)?128u:0u)|
+  (m10v_settings_view_hub_artwork(&p->view)>=10?256u:0u);
  if(p->state.screen==2){
   uint32_t dng=hub_dng(p)?64u:0u;
 #if M10V_SHUTDOWN_ALBUM
@@ -342,6 +343,12 @@ static void hub_draw(m10v_settings_controller *p){
  }else if(s->screen==1){
   uint32_t variant=((mask&16)?1u:0u)|((mask&64)?2u:0u);
   paint.frame=4+variant;
+  if(mask&256u){
+   uint32_t level=M10V_EXPIRY(&s->saved)&3u;
+   if(level&&m10v_settings_view_hub_artwork(&p->view)==11)level=1;
+   if(level)paint.marker_x=64+variant*48+43+level;
+   if(s->slot==3u)paint.save_error=1;
+  }
   uint32_t start=64+variant*48,seq;
   if(m10v_hdf_cached(&number)<0||number>3)number=4;
   if(number)paint.patch[0]=start+number;
@@ -410,6 +417,15 @@ static void hub_draw(m10v_settings_controller *p){
   if(mode)paint.patch[5]=mode<0?397:394+(uint32_t)mode;
   if(mode<0||s->slot)paint.save_error=200u+(mode<0?(uint32_t)(-mode):4u);
 #endif
+ }else if(s->screen==HUB_EXPIRY){
+  uint32_t cfg=m10v_age_config(M10V_EXPIRY(&s->saved));
+  paint.frame=(cfg&3u)?15:49;
+  paint.patch[0]=49+m10v_age_year(cfg);
+  paint.patch[1]=53+((cfg>>2)&7u);
+  paint.patch[2]=58+((cfg>>5)&3u);
+  static const uint8_t fog_ids[4]={62,63,69,70};
+  paint.patch[3]=fog_ids[(cfg>>7)&3u];
+  paint.save_error=s->slot==3u;
  }else if(s->screen==HUB_HALF){
   paint.frame=13;
 #if M10V_HALF_PAIR_ENABLED
@@ -428,7 +444,7 @@ static void hub_draw(m10v_settings_controller *p){
  uint32_t painted=m10v_settings_view_hub(&p->view,&paint);
  p->state.error=!painted;
 #if M10V_R28
- if(paint.frame<4)M10V_LOG(432u,m10v_dng_filter_camera_assist(),m10v_dng_filter_camera_charge(),
+ if(paint.frame<4)M10V_LOG(432u,m10v_dng_filter_camera_assist(),0u,
        m10v_dng_filter_camera_value(),m10v_dng_filter_camera_generation());
 #endif
  M10V_LOG(344,paint.frame,painted,paint.patch[0],paint.patch[1]);
@@ -502,6 +518,33 @@ static int hub_aspect_locked(m10v_settings_controller *p){
  hub_draw(p);
  return 1;
 }
+extern int m10v_camera_library_expiry(m10v_library_state *,uint32_t);
+static uint32_t age_change(uint32_t word,uint32_t row,int left){
+ uint32_t cfg=m10v_age_config(word),year=m10v_age_year(cfg);
+ if(row==0)return (cfg&~1539u)|((cfg&3u)?year<<9:year);
+ if(row==5)return M10V_AGE_DEFAULT|((cfg&3u)?2u:1024u);
+ if(!(cfg&3u)||row>4)return word;
+ static const uint8_t shifts[]={0,0,2,5,7};
+ uint32_t shift=shifts[row],mask=row==2?7u:3u,last=row==2?4u:3u;
+ uint32_t value=(cfg>>shift)&mask,first=row==1;
+ value=left?(value==first?last:value-1):(value==last?first:value+1);
+ return (cfg&~(mask<<shift))|(value<<shift);
+}
+static void hub_expiry(m10v_settings *s,uint32_t row,int left){
+ s->slot=3;
+ if(!m10v_camera_library_mutation_begin())return;
+ m10v_library_state fresh;
+ int loaded=load(0,&fresh)>=0&&m10v_library_valid(&fresh);
+ if(loaded){
+  uint32_t prev=M10V_EXPIRY(&fresh);
+  uint32_t level=row==6?((prev+1u)&3u):age_change(prev,row,left);
+  int result=m10v_camera_library_expiry(&fresh,level);
+  if(!result)s->slot=0;
+  s->saved=fresh;
+  M10V_LOG(433u,level,(uint32_t)result,fresh.sequence,fresh.crc);
+ }
+ m10v_camera_library_mutation_end(loaded?&fresh:0);
+}
 static void hub_activate(m10v_settings_controller *p,uint32_t item){
  static const uint32_t routes[2][7]={
   {0x0200f110u,0x0200f111u,0x0200f112u,0x0200f113u,0x0200f114u,0,M10V_SETTINGS_AB_ROUTE},
@@ -519,13 +562,19 @@ static void hub_activate(m10v_settings_controller *p,uint32_t item){
   }
  }else if(pane<=2){
   uint32_t mask=hub_mask(p);
-  for(uint32_t slot=0;slot<8;slot++){
-   uint32_t i=(mask&128u)&&slot>=6?13-slot:slot;
+  for(uint32_t slot=0;slot<9;slot++){
+   uint32_t i=(mask&128u)&&slot>=6&&slot<8?13-slot:slot;
    if(!((mask>>i)&1u))continue;
    if(!item){
     M10V_LOG(408u,(uint32_t)(uintptr_t)p,pane,i,i<7u?routes[pane-1u][i]:0u);
     if(((pane==1&&i==5)||(pane==2&&i==2))&&hub_aspect_locked(p))return;
-    if(pane==1&&i==5){
+    if(pane==1&&i==8){
+     if(m10v_settings_view_hub_artwork(&p->view)==11){
+      p->state.group=p->state.focus;
+      p->state.screen=HUB_EXPIRY;p->state.value=1;
+      p->state.slot=p->state.focus=0;
+     }else hub_expiry(&p->state,6,0);
+    }else if(pane==1&&i==5){
      p->state.group=p->state.focus;
      p->state.screen=HUB_HALF;
      p->state.value=1;
@@ -565,6 +614,18 @@ static uint32_t hub_key(m10v_settings_controller *p,uint32_t key){
  m10v_settings *s=&p->state;
  if(s->screen==HUB_ROLL_DISPLAY||s->screen==HUB_ROLL_SETTINGS)return hub_roll_key(p,key);
 #if M10V_PHOTO_RECIPE
+ if(s->screen==HUB_EXPIRY&&!s->error){
+  if(key==M10V_KEY_BACK){
+   s->screen=1;s->focus=s->group;s->slot=0;
+  }else if(key==M10V_KEY_UP||key==M10V_KEY_DOWN){
+   int up=key==M10V_KEY_UP;
+   if(!(M10V_EXPIRY(&s->saved)&3u))s->focus=s->focus?0:5;
+   else s->focus=up?(s->focus?s->focus-1:5):(s->focus<5?s->focus+1:0);
+  }else if(key==M10V_KEY_OK||((key==M10V_KEY_LEFT||key==M10V_KEY_RIGHT)&&s->focus!=5)){
+   hub_expiry(s,s->focus,key==M10V_KEY_LEFT);
+  }
+  hub_draw(p);return 1;
+ }
  if(s->screen==HUB_DNG&&!s->error){
   if(key==M10V_KEY_OK){
    int result=m10v_dng_filter_camera_status();
@@ -1134,6 +1195,13 @@ static uint32_t hub_touch(m10v_settings_controller *p,uint32_t payload){
     break;
    }
   }
+ }else if(pane==HUB_EXPIRY){
+  if(x>=34&&x<686&&y>=86&&y<404){
+   uint32_t row=(y-86)/53;
+   if(row&&row<5&&!(M10V_EXPIRY(&p->state.saved)&3u))return 1;
+   p->state.focus=row;
+   return hub_key(p,row&&row<5&&x>=480&&x<600?M10V_KEY_LEFT:M10V_KEY_OK);
+  }
  }else if(pane==HUB_HALF||pane==HUB_LIVE||pane==HUB_DNG){
   if(x>=34&&x<686&&y>=86&&y<(pane==HUB_LIVE?245u:192u)){p->state.focus=(y-86)/53;p->state.slot=0;hub_draw(p);}
   else if(y>=419&&y<464){
@@ -1142,7 +1210,7 @@ static uint32_t hub_touch(m10v_settings_controller *p,uint32_t payload){
   }
  }else if(pane<=2){
   if(x>=34&&x<686&&y>=M10V_HUB_ROW_Y){
-   uint32_t height=pane==1&&hub_extended(p)?M10V_HUB_EFFECT_R6_HEIGHT:M10V_HUB_ROW_HEIGHT;
+   uint32_t height=pane==1&&hub_extended(p)?(m10v_settings_view_hub_artwork(&p->view)>=10?40u:M10V_HUB_EFFECT_R6_HEIGHT):M10V_HUB_ROW_HEIGHT;
    uint32_t row=(y-M10V_HUB_ROW_Y)/height,total=0;
    for(uint32_t bits=hub_mask(p);bits;bits>>=1)total+=bits&1u;
    if(row<total){p->state.focus=row;hub_activate(p,row);}

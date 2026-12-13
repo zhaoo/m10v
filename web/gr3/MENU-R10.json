@@ -1,0 +1,13 @@
+{
+  "format": "MN10",
+  "bytes": 33449204,
+  "sha256": "ca972d8f957fe1026fd63d3951192602db9ceea89d3c4f39f379f3827e2bfb64",
+  "record_count": 588,
+  "effect_row_height": 40,
+  "expiry": [
+    "关",
+    "5 年",
+    "10 年",
+    "20 年"
+  ]
+}

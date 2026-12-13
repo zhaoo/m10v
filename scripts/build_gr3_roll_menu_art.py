@@ -142,13 +142,15 @@ def canister(identity, fonts):
     return tile
 
 
-def catalog_canisters():
+def catalog_canisters(series=False):
     web = Path(__file__).resolve().parents[1] / "web/gr3"
     catalog = json.loads((web / "film-directory.json").read_text())
     icon_specs = {item["id"]: item for item in json.loads((web / "film-icons/catalog.json").read_text())}
     films = [film for group in catalog["groups"] for film in group["films"]]
-    if len(films) != 64 or len({film["id"] for film in films}) != len(films):
-        raise ValueError("MNU8 expects 64 distinct catalog films")
+    if not series:
+        films = [film for film in films if film["id"] < 335]
+    if len(films) != (74 if series else 64) or len({film["id"] for film in films}) != len(films):
+        raise ValueError("Unexpected catalog size or duplicate IDs")
     for film in [*films, {"id": 0x10016, "name": "原厂负片"}, {"id": 0, "name": "LUT"}]:
         film_id, name = film["id"], film["name"]
         identity = STOCKS.get(film_id)
@@ -358,19 +360,23 @@ def deck_focus_records(donor, fonts):
             yield patch(first + index, base, variant, bounds)
 
 
-def effects(layout, fonts):
+def effects(layout, fonts, series=False):
     rows = [row for row in EFFECTS if (row[0] != "撕纸效果" or layout & 1)
             and (row[0] != "滤镜快切" or layout & 2)]
     rows.insert(6 if layout & 1 else 5, ("Live 模式", ("联调中", *LIVE_CHOICES, "暂不可用"), 35))
     image = sheet("效果", fonts)
     draw = ImageDraw.Draw(image)
     start, height = EFFECT_ROWS
+    if series:
+        height = 40
+        rows.append(("过期胶卷", ("关", "开"), 43))
+    cy = height // 2
     for index, (label, values, _) in enumerate(rows):
         y = start + index * height
         draw.line((34, y + height - 1, 685, y + height - 1), fill=EDGE)
-        draw.text((51, y + 23), label, fill=INK, font=fonts["effect_label"], anchor="lm")
-        draw.text((644, y + 23), values[0], fill=VALUE, font=fonts["value"], anchor="rm")
-        draw.line(((661, y + 17), (667, y + 23), (661, y + 29)), fill="#aab1b4", width=2, joint="curve")
+        draw.text((51, y + cy), label, fill=INK, font=fonts["effect_label"], anchor="lm")
+        draw.text((644, y + cy), values[0], fill=VALUE, font=fonts["value"], anchor="rm")
+        draw.line(((661, y + cy - 6), (667, y + cy), (661, y + cy + 6)), fill="#aab1b4", width=2, joint="curve")
     yield layout, FRAME, image
 
     for index, (_, values, field) in enumerate(rows):
@@ -379,7 +385,7 @@ def effects(layout, fonts):
             variant = image.copy()
             draw = ImageDraw.Draw(variant)
             draw.rectangle((390, y, 649, y + height - 2), fill=BACKGROUND)
-            draw.text((644, y + 23), value, fill=VALUE, font=fonts["value"], anchor="rm")
+            draw.text((644, y + cy), value, fill=VALUE, font=fonts["value"], anchor="rm")
             yield patch(64 + (layout - 4) * 48 + field + ordinal, image, variant, (390, y, 650, y + height - 1))
 
 

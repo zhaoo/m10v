@@ -98,7 +98,8 @@ def android_apk(apk, identity, service):
         need(archive.testzip() is None and 'AndroidManifest.xml' in archive.namelist(),
              'invalid Android test APK')
         prefix = 'assets/flutter_assets/assets/films/'
-        for profile in ('camera-', 'camera-profiles/leica-gr3-'):
+        for profile in ('camera-', 'camera-profiles/leica-gr3-', 'camera-profiles/series-gr3-'):
+            if prefix+profile+'catalog.json' not in archive.namelist():continue
             catalog = json.loads(archive.read(prefix + profile + 'catalog.json'))
             if catalog['hash'] == identity['catalogHash']:
                 canonical = json.dumps({key: value for key, value in catalog.items() if key != 'hash'},

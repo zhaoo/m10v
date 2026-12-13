@@ -92,6 +92,20 @@ def box_style(name,i):
 
 def artwork(name,i,spec=None):
  """Shared square pack identity. Motifs are content, not interchangeable tints."""
+ if 335<=i<=344 and spec:
+  paper,ink,accent,motif=(
+   ('#ffd137','#9d2828','#c92020',0),
+   ('#f1e4c8','#613428','#cb8050',2),
+   ('#eaeee0','#125e3e','#3ba977',8),
+   ('#d9efec','#245562','#60a8ba',9),
+   ('#072e2a','#fff0b2','#ed4933',3),
+   ('#d7d4f7','#392968','#8366da',10),
+   ('#163344','#f4f1df','#6eb999',7),
+   ('#f4f1ea','#202326','#259451',4),
+   ('#ffa9c5','#571637','#de2376',1),
+   ('#20375b','#fff0c4','#f7b53d',9),
+  )[i-335]
+  return spec['brand'],spec['title'],spec['code'],paper,ink,accent,motif
  if i==-1:return 'RECORDED','FILM','?','#565e65','#f3efe0','#9aabaf',7
  brand,title,code,header,paper,ink,accent=box_style(name,i)
  if spec:title,code,paper,ink=spec['title'],spec['code'],spec['color'],'#fff7e7'
@@ -232,7 +246,7 @@ def box_icon(name,i,size=40,spec=None):
   d.text((x*4,y*4),value,font=f,fill=color,anchor='lt',stroke_width=0)
  if compact:
   # Brand is intentionally omitted at 40px: model/code must survive actual LCD size.
-  compact_title={'AEROCHROME':'AERO','EKTACHROME':'EKTA','MONOCHROME':'MONO','COLOR NEG':'LOMO','OPTICOLOUR':'OPTIK','INDUSTRIAL':'FUJI'}.get(title,title)
+  compact_title={'AEROCHROME':'AERO','EKTACHROME':'EKTA','MONOCHROME':'MONO','COLOR NEG':'LOMO','OPTICOLOUR':'OPTIK','INDUSTRIAL':'FUJI','NOSTALGIC':'NOST','BUBBLEGUM':'GUM','K64':'KODAK'}.get(title,title)
   label_at(compact_title,7,17,27,ink,114)
   label_at(code,8,56,25 if len(code)<=4 else 17,ink,110)
  else:
@@ -262,6 +276,19 @@ def pack_leica_adj_icons(specs):
  """Pack high-contrast labels for the camera's 40×40 ADJ icons."""
  packed=bytearray()
  for spec in specs:
+  if 335<=spec['id']<=344:
+   # ADJ has a four-entry palette. Quantize the same square pack as the library.
+   from PIL import ImageColor
+   colors=artwork(spec['name'],spec['id'],spec)[3:6]
+   rgb=[ImageColor.getrgb(c) for c in colors]
+   rgb.append(tuple((a+b)//2 for a,b in zip(rgb[0],rgb[1])))
+   for c in rgb:packed.extend(bytes((*c,255)))
+   icon=box_icon(spec['name'],spec['id'],40,spec).convert('RGB')
+   palette=Image.new('P',(1,1));palette.putpalette(bytes(x for c in rgb for x in c))
+   indices=icon.quantize(palette=palette,dither=Image.Dither.NONE).tobytes()
+   assert max(indices)<4
+   packed.extend(a|(b<<2)|(c<<4)|(d<<6) for a,b,c,d in zip(indices[::4],indices[1::4],indices[2::4],indices[3::4]))
+   continue
   packed.extend(bytes(4))
   for color in (LEICA_CARD_PAPER,LEICA_CARD_INK,LEICA_CARD_RED):
    packed.extend(bytes.fromhex(color[1:])+b'\xff')
@@ -380,6 +407,17 @@ def generate():
   meta.append(dict(id=spec['id'],name=spec['name'],title=spec['title'],code=spec['code'],color=spec['color'],icon_url=f"/gr3/film-icons/{spec['id']}-large.png",sha256=hashlib.sha256(raw).hexdigest()))
  (ROOT/'native/gr3/m10v_leica.rgba').write_bytes(leica_pixels)
  (ROOT/'native/gr3/m10v_leica_adj.bin').write_bytes(pack_leica_adj_icons(leica_specs))
+ series_specs=json.loads((ROOT/'web/gr3/series-luts.json').read_text())['stocks']
+ series_pixels=bytearray()
+ for spec in series_specs:
+  i,name=spec['id'],spec['name']
+  im=box_icon(name,i,spec=spec)
+  raw=im.tobytes();series_pixels+=raw
+  im.save(out/f'{i}.png',optimize=True)
+  box_icon(name,i,160,spec).save(out/f'{i}-large.png',optimize=True)
+  meta.append({k:spec[k] for k in ('id','name','title','code','color','brand')}|dict(sha256=hashlib.sha256(raw).hexdigest()))
+ (ROOT/'native/gr3/m10v_series.rgba').write_bytes(series_pixels)
+ (ROOT/'native/gr3/m10v_series_adj.bin').write_bytes(pack_leica_adj_icons(series_specs))
  for row in meta:
   large=out/f"{row['id']:02d}-large.png"
   revision=hashlib.sha256(large.read_bytes()).hexdigest()[:12]

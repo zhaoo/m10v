@@ -246,7 +246,7 @@ class DngCaptureArmTests(unittest.TestCase):
         bank=self.word(self.r+0x310);e.call(0x53521d14,self.owner,self.r,8)
         self.assertEqual(self.frees,[bank])
 
-    def test_attach_failure_is_stock_and_reports_once_at_safe_codec_boundary(self):
+    def test_missing_bank_shares_preview_and_reports_once_at_safe_codec_boundary(self):
         self.assertEqual(self.call('prepare',self.r),1)
         self.assertNotEqual(self.word(self.r+0x1c),self.original_plan)
         self.call('attach',self.r) # Native producer invariant fault: no resource bound.
@@ -255,9 +255,9 @@ class DngCaptureArmTests(unittest.TestCase):
         self.assertEqual(self.call('prepare',self.r),1)
         self.assertEqual(self.word(self.r+0x1c),self.original_plan,
                          'retry must not reinstall the abandoned two-pass schedule')
-        self.assertEqual(self.call('stock',self.r),1)
-        self.assertEqual(self.word(self.r+0x57f8+16),5)
+        self.assertEqual(self.call('stock',self.r),0)
+        self.assertEqual(self.word(self.r+0x57f8+16),7)
         self.previews()
-        self.assertEqual(self.call('encoded',self.r+0x9b8),0xfffffff9)
+        self.assertEqual(self.call('encoded',self.r+0x9b8),0xfffffff8)
         self.assertEqual(self.call('encoded',self.r+0x9b8),0)
         self.assertEqual(bytes(self.e.u.mem_read(self.req+12,2)),b'\1\1')

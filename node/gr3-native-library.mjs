@@ -13,7 +13,7 @@ import {inspectNativeSource as inspectOfficial} from './gr3-native-source.mjs';
 import {buildNativeLibrary,nativeSourceFingerprint,pureIspEffectPatches} from './gr3-m10v-native-build.mjs';
 import {buildCameraComponents,composeNative,integrationFingerprint,cameraComponentBase} from './gr3-integrated-components.mjs';
 import {normalizeVersionUnlock,applyVersionUnlock} from './gr3-version-unlock.mjs';
-import {isLeicaFilm,modelCapabilities} from '../web/gr3/model-capabilities.mjs';
+import {usesGr3Profile,modelCapabilities} from '../web/gr3/model-capabilities.mjs';
 import {portNativeToGr3x} from './gr3x-native-port.mjs';
 const root=fileURLToPath(new URL('..',import.meta.url));
 const hash=b=>createHash('sha256').update(b).digest('hex');
@@ -46,6 +46,7 @@ export async function nativeCatalog(){
   {id:330,key:'yodica-pegasus',name:'Pegasus',group:'C41',camera_calibrated:false,film_calibrated:false,approximation:true,supported_models:['gr3','gr3x'],color_path:'native-isp-only'},
  );
  films.push(...JSON.parse(readFileSync(path.join(root,'web/gr3/leica-luts.json'),'utf8')).stocks.map(({native_values,...f})=>({...f,camera_calibrated:false,film_calibrated:false,approximation:true,supported_models:['gr3'],color_path:'native-isp-only'})));
+ films.push(...JSON.parse(readFileSync(path.join(root,'web/gr3/series-luts.json'),'utf8')).stocks.map(({native_values,...f})=>({...f,camera_calibrated:false,film_calibrated:false,approximation:true,supported_models:['gr3'],color_path:'native-isp-only'})));
  films.forEach(f=>{delete f.values;delete f.native_values;});
  films.forEach(f=>{const d=directoryFilm(f.id);if(d)Object.assign(f,d);});
  const icons=JSON.parse(await readFile(path.join(root,'web/gr3/film-icons/catalog.json'),'utf8'));
@@ -116,7 +117,7 @@ export function prepareNative(source,value,{debug_mode=false,adj_exit_trace=proc
  if(halation_enabled)configuration.slots.forEach(s=>{if(![33,67,327].includes(s.film)&&s.halo.profile<4){s.halo.gain=0;s.halo.profile=2;}});
  // Capture ISP preparation is independent of the optional live colour preview.
  const four_looks=film_library&&configuration.slots.some(s=>s.film>=318&&s.film<=321);
- const leica=film_library&&configuration.slots.some(s=>isLeicaFilm(s.film));
+ const leica=film_library&&configuration.slots.some(s=>usesGr3Profile(s.film));
  const marlboro=film_library&&configuration.slots.some(s=>s.film===327);
  const rainbow=film_library&&configuration.slots.some(s=>s.film===329||s.film===330);
  const capture_pipeline=pure_isp_effects||live_color?'gr3-native-v8':(marlboro||(four_looks||leica)&&camera_model==='gr3')?'gr3-native-v7':hdf_enabled?'gr3-native-hdf':debug_mode?'gr3-native-v7':'software';

@@ -7,6 +7,12 @@
 #endif
 M10V_SD_PREVIOUS_LINKAGE int m10v_sd_previous_hash(uint32_t id,const uint32_t h[8]){
  if(!h)return 0;
+ if((id>=33u&&id<=78u)||(id>=289u&&id<=334u)){
+  uint32_t row=id>=289u?id-243u:id-33u;
+  uint32_t i=0;
+  while(i<32u&&(uint8_t)(h[i>>2]>>(24u-8u*(i&3u)))==m10v_sd_r25_hashes[row][i])i++;
+  if(i==32u)return 1;
+ }
  if((id>=33u&&id<=78u)||(id>=289u&&id<=330u)){
   uint32_t index=id>=289u?id-243u:id-33u;
   uint32_t before_directory=1,before_leica=1;

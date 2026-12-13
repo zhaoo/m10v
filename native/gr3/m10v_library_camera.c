@@ -529,7 +529,7 @@ int m10v_camera_library_remote_adjust(uint32_t slot,uint32_t packed){
     !m10v_library_valid(&s)||!s.slots[slot].film||s.sequence==UINT32_MAX||
     !remote_record(fs,box,&s,&r))return -1;
  uint32_t id=s.slots[slot].film;
- if((id==75||M10V_D76(id)||id==314||id==315||id==328||id==291)&&
+ if((id==75||M10V_D76(id)||id==314||id==315||id==328||id==342||id==291)&&
     ((r.values[slot]^packed)&0xf00u))return -1;
  uint32_t token=m10v_companion_ui_storage_enter(1);
  if(!token)return -1;
@@ -779,7 +779,7 @@ int m10v_camera_library_load(m10v_library_state *state){
                 for(uint32_t j=0;j<sizeof(m10v_slot);j++)((uint8_t *)&state->slots[count])[j]=0;
                 for(uint32_t j=0;j<sizeof(m10v_film_effects);j++)((uint8_t *)&state->effects[count])[j]=0;
             }
-            state->reserved&=1u;state->crc=state_crc(state,offsetof(m10v_library_state,crc));
+            state->reserved&=~510u;state->crc=state_crc(state,offsetof(m10v_library_state,crc));
         }
     }
 #endif
@@ -849,6 +849,19 @@ int m10v_camera_library_effects(m10v_library_state *state,uint32_t slot,uint32_t
     uint32_t fs=filesystem();return fs?m10v_library_effects(state,slot,field,value,store,(void *)(uintptr_t)fs):M10V_LIBRARY_STORE_FAILED;
 }
 #if M10V_PURE_ISP_EFFECTS
+int m10v_camera_library_expiry(m10v_library_state *state,uint32_t level){
+    if(!ram(state,sizeof(*state))||!m10v_library_valid(state)||!m10v_age_valid(level)||
+       (state->reserved&510u)||state->sequence==0xffffffffu)return M10V_LIBRARY_INVALID;
+    if(M10V_EXPIRY(state)==level)return M10V_LIBRARY_OK;
+    uint32_t fs=filesystem();if(!fs)return M10V_LIBRARY_STORE_FAILED;
+    m10v_library_state next;copy(&next,state);
+    next.reserved=(next.reserved&~M10V_EXPIRY_MASK)|(level<<9);
+    next.sequence++;
+    next.crc=state_crc(&next,offsetof(m10v_library_state,crc));
+    if(store((void *)(uintptr_t)fs,&next))return M10V_LIBRARY_STORE_FAILED;
+    copy(state,&next);
+    return M10V_LIBRARY_OK;
+}
 int m10v_camera_library_grain(m10v_library_state *state,uint32_t slot,uint32_t size,uint32_t value){
     if(!ram(state,sizeof(*state))||!m10v_library_valid(state)||slot>=M10V_SLOT_COUNT||
        !state->slots[slot].film||value>(size?2u:3u)||state->sequence==0xffffffffu)
@@ -919,7 +932,7 @@ int m10v_camera_library_reconcile_legacy_selection(uint32_t model){
    if(((get_tone_fn)0x532bd6b4u)(model)!=11u)return M10V_LIBRARY_STORE_FAILED;
   }
   if(state.sequence==0xffffffffu)return M10V_LIBRARY_INVALID;
-  state.reserved&=1u;state.sequence++;state.crc=state_crc(&state,offsetof(m10v_library_state,crc));
+  state.reserved&=~510u;state.sequence++;state.crc=state_crc(&state,offsetof(m10v_library_state,crc));
   if(store((void *)(uintptr_t)fs,&state))return M10V_LIBRARY_STORE_FAILED;
  }
 #if M10V_PURE_ISP_EFFECTS
@@ -988,7 +1001,7 @@ int m10v_camera_library_reconcile_legacy_selection(uint32_t model){
 #endif
   }
   for(uint32_t i=0;i<M10V_SLOT_COUNT;i++){state.slots[i]=defaults.slots[i];state.effects[i]=defaults.effects[i];}
-  state.reserved&=1u;state.sequence++;state.crc=state_crc(&state,offsetof(m10v_library_state,crc));
+  state.reserved&=~510u;state.sequence++;state.crc=state_crc(&state,offsetof(m10v_library_state,crc));
   if(store((void *)(uintptr_t)fs,&state))return M10V_LIBRARY_STORE_FAILED;
   if(!((write_fn)0x53825fa8u)(fs,"M10VCFG.bin",sizeof(receipt),receipt)||
      !((read_fn)0x53825648u)(fs,"M10VCFG.bin",sizeof(seen),seen))return M10V_LIBRARY_STORE_FAILED;

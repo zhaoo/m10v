@@ -477,6 +477,13 @@ int m10v_isp_frame_recipe_begin(const void *context,void *tuning,void *info){
     s->info=(uint32_t)(uintptr_t)info;s->tuning=(uint32_t)(uintptr_t)tuning;
     s->busy=1;return 1;
 }
+#if M10V_ISP_NATIVE_LOOK
+#if M10V_PHOTO_RECIPE
+extern int m10v_adjust_isp_age(m10v_isp_frame_target *,uint32_t);
+#else
+#include "m10v_age_isp.inc"
+#endif
+#endif
 int m10v_isp_frame_recipe_finish(const void *context){
     if(m10v_dng_capture_stock_inline((uint32_t)(uintptr_t)context-0x96cu))return 0;
     m10v_isp_recipe_color *s=from_context(context);
@@ -516,6 +523,7 @@ int m10v_isp_frame_recipe_finish(const void *context){
     if(!generation)generation=1;
     m10v_isp_native_look look;
     int result=m10v_isp_native_look_prepare(&look,film,exposure,generation)&&
+        m10v_adjust_isp_age(&look.target,M10V_EXPIRY(&s->state))&&
         m10v_isp_native_look_apply(&look,gamma,info,cs)&&
         m10v_isp_native_look_matches(&look,film,exposure,generation);
 #else
@@ -712,6 +720,7 @@ int m10v_isp_frame_live_color(void *tuning,void *info){
     if(film==M10V_CHAR_ID)exposure=state.effects[slot].reserved[1];
     m10v_isp_native_look look;
     return m10v_isp_native_look_prepare(&look,film,exposure,state.sequence+1u)&&
+        m10v_adjust_isp_age(&look.target,M10V_EXPIRY(&state))&&
         m10v_isp_native_look_apply(&look,*(const void *const *)((const uint8_t *)tuning+0x17c),info,shot[0x7be]==1);
 #else
     (void)tuning;(void)info;return 0;

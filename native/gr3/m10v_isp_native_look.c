@@ -23,12 +23,13 @@ const void *m10v_c41_native_data(uint32_t,uint32_t);
 const void *m10v_leica_native_data(uint32_t,uint32_t);
 #define LEICA_FRAME(i) m10v_leica_native_data((i),0)
 #define LEICA_HUE(i) m10v_leica_native_data((i),1)
-#define LEICA_STREAM m10v_leica_native_data(0,2)
+#define LEICA_STREAM(i) m10v_leica_native_data((i),2)
 #else
 #include "m10v_leica_native_profiles.h"
-#define LEICA_FRAME(i) (&native_leica_frame[(i)])
-#define LEICA_HUE(i) native_leica_hue[(i)]
-#define LEICA_STREAM native_leica_curve_stream
+#include "m10v_series_profiles.h"
+#define LEICA_FRAME(i) ((i)<4?&native_leica_frame[i]:&native_series_frame[(i)-4])
+#define LEICA_HUE(i) ((i)<4?native_leica_hue[i]:native_series_hue[(i)-4])
+#define LEICA_STREAM(i) ((i)<4?native_leica_curve_stream:native_series_curve_stream)
 #endif
 #endif
 #include "m10v_marlboro_native_profile.h"
@@ -88,7 +89,7 @@ int m10v_isp_native_look_prepare(m10v_isp_native_look *s,uint32_t film,uint32_t 
  }
 #if M10V_LEICA_NATIVE
  else if(M10V_LEICA(film)){
-  unpack_frame(&s->target,LEICA_FRAME(film-M10V_LEICA_FIRST),LEICA_STREAM);
+  unpack_frame(&s->target,LEICA_FRAME(film-M10V_LEICA_FIRST),LEICA_STREAM(film-M10V_LEICA_FIRST));
  }
 #endif
  else if(M10V_FOUR_LOOKS(film)){

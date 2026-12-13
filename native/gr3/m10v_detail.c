@@ -14,7 +14,7 @@
 #include "m10v_film_wb.h"
 #endif
 extern const uint32_t m10v_detail_mono_tables;
-static int monochrome(uint32_t film){return film==75||M10V_D76(film)||film==314||film==315||film==328||film==291;}
+static int monochrome(uint32_t film){return film==75||M10V_D76(film)||film==314||film==315||film==328||film==342||film==291;}
 #endif
 #ifndef M10V_ISP_NATIVE_GRAIN_MODE
 #define M10V_ISP_NATIVE_GRAIN_MODE 0

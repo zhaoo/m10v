@@ -6,6 +6,8 @@ from package_gr3_roll_log import LOG_START, android_apk, diagnostic_startup
 
 APK_SHA256 = '77965cf4fab8a79699d0a1df35d3f2da087db5e505a8f4ec34ddff2478c5b6fd'
 R28_APK_SHA256 = '021e1aa91ddaef70506e08cd9a947a7a13ae331330835b6b3c04543b305fa6a9'
+R29_APK_SHA256 = '366ef46d5c0175ce4b90366767ac988fe770571eb6d90d50dc9e8f38093c3947'
+R29_GUIDE = ROOT/'docs/testing/2026-12-13-gr3-r29-1.md'
 R28_GUIDE = ROOT/'docs/testing/2026-12-12-gr3-r28.md'
 R20_START = LOG_START.replace(b'R16', b'R20').replace(b'r16', b'r20')
 R20_TTL = diagnostic_startup().replace(b'R16', b'R20').replace(b'r16', b'r20')
@@ -75,6 +77,7 @@ def reviewable_source_patch(native):
         wanted.update({'contracts/extensions-r28.json','tests/test_gr3_assist_r28_arm.py',
                        'docs/testing/2026-12-12-gr3-r28.md','docs/testing/2026-12-10-gr3-crop-r27.md'})
     wanted.update(n for n in pending if n.startswith('tests/test_gr3_dng_') or n=='node/gr3-dng-filter.test.mjs' or n in ('scripts/gr3_immutable_overlap.py','tests/test_gr3_immutable_overlap.py','tests/test_gr3_roll_dng_canonical_arm.py','docs/testing/2026-12-02-gr3-dng-filter-r25.md'))
+    wanted.update(n for n in pending if n.startswith(('web/gr3/film-icons/', 'web/gr3/MENU-R10.','web/gr3/MENU-R11.','native/gr3/m10v_age_isp.inc','docs/testing/2026-12-13-gr3-r30', 'scripts/build_gr3_series_menu', 'tests/test_gr3_series', 'node/gr3-series', 'docs/testing/2026-12-12-gr3-r29','docs/testing/2026-12-13-gr3-r29-1')))
     for name in sorted(set(pending)&wanted):
         diff=subprocess.run(['git','diff','--no-index','--binary','--','/dev/null',name],cwd=ROOT,capture_output=True)
         need(diff.returncode==1 and diff.stdout.startswith(b'diff --git '),'cannot capture new source: '+name)
@@ -88,7 +91,7 @@ def package(candidate, apk, output, iteration=None):
     receipt, firmware, native, identity = _candidate(candidate)
     five_controls=bool(native.get('film_adjustments'))
     white_balance=native.get('per_film_white_balance')
-    need(iteration in (None,'R24','R25','R26','R28') and (iteration!='R24' or white_balance), 'unsupported diagnostic iteration')
+    need(iteration in (None,'R24','R25','R26','R28','R29','R30') and (iteration!='R24' or white_balance), 'unsupported diagnostic iteration')
     if white_balance:
         need(five_controls and white_balance.get('schema')=='m10v-gr3-per-film-wb/v1' and
              white_balance.get('range')==[-14,14] and white_balance.get('final_axes')is True and
@@ -109,24 +112,26 @@ def package(candidate, apk, output, iteration=None):
          'R20 requires the read-only JPEG/review diagnostic suffix')
     need(native['roll_capture'].get('review_handoffs') == 'native-publication-playback-display-v2',
          'R20 requires real review publication/Playback/display checkpoints')
-    r28 = iteration == 'R28'
+    series = iteration in ('R29','R30')
+    guide = ROOT/'docs/testing/2026-12-13-gr3-r30.md' if iteration=='R30' else R29_GUIDE if series else R28_GUIDE
+    r28 = iteration in ('R28','R29','R30')
     need(r28 == bool(native['companion']['extensions']['features'].get('r28')), 'R28 feature/iteration mismatch')
     if r28:
         need(white_balance and 'm10v_r28_dim_drive' in native['symbols'] and
              native['companion']['extensions']['available']==0xffffffff and
              native['dng_filter']['capture']['second_pass_metadata_bytes']==160, 'incomplete R28 firmware')
-    need(sha(apk.read_bytes()) == (R28_APK_SHA256 if r28 else APK_SHA256), 'wrong signed GRemote APK for this iteration')
+    need(sha(apk.read_bytes()) == ('99f4522e0759b751d10cb4478c0033235a5c50eded22abe9eb8837097837ea8a' if iteration=='R30' else R29_APK_SHA256 if series else R28_APK_SHA256 if r28 else APK_SHA256), 'wrong signed GRemote APK for this iteration')
     need('m10v_settings_controller_shutdown_config' in native['symbols'] and
          receipt.get('power_images',{}).get('shutdown_album_menu',{}).get('entries') == 3,
          'R21 requires the current three-image shutdown album and its existing menu row')
     sources = require_current_sources(receipt)
     revision = subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT).decode().strip()
     source_patch = reviewable_source_patch(native)
-    menu_version=9 if iteration in ('R25','R26','R28') else 8
+    menu_version=11 if iteration=='R30' else 10 if series else 9 if iteration in ('R25','R26','R28','R29','R30') else 8
     menu = (ROOT/f'web/gr3/MENU-R{menu_version}.M10').read_bytes()
     menu_meta = json.loads((ROOT/f'web/gr3/MENU-R{menu_version}.json').read_text())
     need(sha(menu) == menu_meta['sha256'] and struct.unpack_from('<4sIII', menu) ==
-         (('MNU'+str(menu_version)).encode(), menu_version, menu_meta['record_count'], len(menu)), 'menu archive differs')
+         (b'MN11' if iteration=='R30' else b'MN10' if series else ('MNU'+str(menu_version)).encode(), menu_version, menu_meta['record_count'], len(menu)), 'menu archive differs')
     with tempfile.TemporaryDirectory(prefix='gr3-controls-r20-') as temporary:
         work = Path(temporary)
         service = build_service(work/'service', candidate_dir=candidate, hotspot_pairing=True,
@@ -163,13 +168,13 @@ def package(candidate, apk, output, iteration=None):
 新版 M10VT*.BIN 使用版本2记录。回退旧包时需同时恢复升级前的配置备份，旧包不会识别新版WB记录。
 06_DIAGNOSTICS 内附离线回归记录和 Python3 日志解码器，仅需标准库；可运行 python3 read_gr3_debug_log.py --help 查看用法。请同时保留原始BIN日志，解析后的文本不能替代原始文件。
 '''
-    if iteration in ('R24','R25','R26','R28'):
+    if iteration in ('R24','R25','R26','R28','R29','R30'):
         instructions=instructions.replace('R23 逐卷白平衡','R24 调参响应 / 白平衡返回修复 / 逐卷白平衡').replace('2026-12-01','2026-12-02')
         instructions+='\nR24 修复检查：持续按方向键调整五项参数，检查尺标和画面连续响应。成功调参/白平衡移动不再逐步写SD诊断页，仍逐次保存并验证配置；失败及恢复默认保留诊断。白平衡确认/取消后检查返回Fn、再次进入、再返回取景，日志film.wb.return记录父路由与保留实例。请勿继续使用已复现故障的R23包。\n'
         instructions=instructions.replace('新增日志420–424及426记录白平衡进入尝试、移动、保存、取消、胶卷与存档身份','日志420、422–424、426–427记录白平衡进入尝试、保存、取消、返回、胶卷与存档身份')
         instructions=instructions.replace('日志 detail.change 的参数 30–34 为上述五项，解码值已转换为 -4 至 +4。','调参失败仍记录 film.fn.write.* 的目标与结果；成功步不逐项写SD日志。')
         instructions+='\n回传时请另外保留SD卡根目录 M10VT*.BIN 配置双页，便于核对最终参数值；不要用空文件替代缺失文件。\n'
-    if iteration in ('R25','R26','R28'):
+    if iteration in ('R25','R26','R28','R29','R30'):
         dng=native.get('dng_filter',{})
         need(dng.get('label')=='DNG滤镜' and dng.get('default')is False and dng.get('pipeline_ready')is True and dng.get('capture'), 'R25 requires completed native DNG integration')
         instructions=instructions.replace('R24 调参响应 / 白平衡返回修复 / 逐卷白平衡','R25 DNG滤镜 / 调参响应 / 白平衡返回修复 / 逐卷白平衡')
@@ -196,7 +201,7 @@ def package(candidate, apk, output, iteration=None):
 本包未发布、未自动写卡或刷机；当前状态 WAITING_FOR_USER_VALIDATION。
 '''
     if r28:
-        instructions=R28_GUIDE.read_text()
+        instructions=guide.read_text()
     files = {'开始前必读.txt':instructions.encode(),
         'provenance/source.patch':source_patch,
         '01_FIRMWARE/SD_ROOT/fwdc239b.bin':firmware,
@@ -265,7 +270,7 @@ def package(candidate, apk, output, iteration=None):
              summary['controlsPassed']>=112 and summary['flutterPassed']>=826 and
              summary['cameraTested'] is False, 'R28 verification evidence missing')
         files['06_DIAGNOSTICS/read_gr3_debug_log.py']=(ROOT/'scripts/read_gr3_debug_log.py').read_bytes()
-        files['06_DIAGNOSTICS/测试记录.md']=R28_GUIDE.read_bytes()
+        files['06_DIAGNOSTICS/测试记录.md']=guide.read_bytes()
         for name in ('final-offline-verification.json','assist.log','controls.log','critical-arm.log',
                      'dng-components.log','diagnostic-arm.log','node-tests.log','texture-preservation.json'):
             files['06_DIAGNOSTICS/离线验证/'+name]=(evidence/name).read_bytes()
@@ -275,6 +280,19 @@ def package(candidate, apk, output, iteration=None):
             diagnosticIteration='R28',dngFilter=native['dng_filter'],apkVersion='1.2.16+53',
             gremoteBase=summary['gremoteBase'],extensionContractHash=digest,
             status='WAITING_FOR_USER_VALIDATION')
+    if series:
+        need(film_audit['count']==74 and set(range(335,345))<=set(film_audit['ids'])
+             and native.get('leica_native') and 'm10v_camera_library_expiry' in native['symbols'],
+             'R29 series missing from the native bundle')
+        need(summary['seriesPassed']>0 and summary['pipelinePassed']>0, 'Missing R29 ISP regression')
+        for name in ('series.log','pipeline.log','supplement.log','icons.log','loopback.log'):
+            files['06_DIAGNOSTICS/离线验证/'+name]=(evidence/name).read_bytes()
+        provenance.update(label='R29.1 GR III JPEG fallback and series icons',
+                          diagnosticIteration='R29', apkVersion='1.2.17+54')
+    if iteration=='R30':
+        for name in ('expiry-all.log','expiry-matrix.py','controls-first.log','host-apple.log'):
+            files['06_DIAGNOSTICS/离线验证/'+name]=(evidence/name).read_bytes()
+        provenance.update(label='R30 GR III expired film controls',diagnosticIteration='R30')
     files['构建来源.json']=(json.dumps(provenance,ensure_ascii=False,indent=2)+'\n').encode()
     manifest={'schema':'m10v-gr3-controls-diagnostic-package/v1',**provenance,
               'files':{name:{'sha256':sha(data),'bytes':len(data)} for name,data in files.items()}}
@@ -299,6 +317,6 @@ def package(candidate, apk, output, iteration=None):
 if __name__ == '__main__':
     parser=argparse.ArgumentParser(description=__doc__)
     for name in ('candidate','apk','output'):parser.add_argument('--'+name,type=Path,required=True)
-    parser.add_argument('--iteration',choices=['R24','R25','R26','R28'])
+    parser.add_argument('--iteration',choices=['R24','R25','R26','R28','R29','R30'])
     args=parser.parse_args()
     print(json.dumps(package(args.candidate,args.apk,args.output,iteration=args.iteration),ensure_ascii=False,indent=2))

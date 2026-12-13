@@ -100,6 +100,16 @@ void m10v_dng_capture_attach(uint32_t r){
      word(r+0x1cu)==(uint32_t)(uintptr_t)&s->plan){
    *(uint32_t *)(uintptr_t)(r+0x1cu)=s->original_plan;
    s->flags|=DNG_STOCK_PLAN_RESTORED;
+   /* Before any Develop, a valid shot without retention storage can
+    * still use the ordinary single-pass JPEG+RAW path. No bank access,
+    * no stock SI substitution. DNG shares the JPEG preview on this shot. */
+   if(lease&&a){
+    s->generation=lease->generation;
+    s->flags|=DNG_REPORT_ATTACH_FAILURE;
+    s->result=bank?-9:-8;
+    __atomic_store_n(&s->phase,M10V_DNG_SHARED_PREVIEW,__ATOMIC_RELEASE);
+    return;
+   }
   }
   (void)stock_failure(s,-7);
   return;
@@ -168,7 +178,7 @@ static int stock_failure(m10v_dng_capture_shot *s,int reason){
 int m10v_dng_capture_encoded(uint32_t c){
  m10v_dng_capture_shot *s=context_shot(c,0x9b8u);
  if(!s)return 0;
- if(s->phase==M10V_DNG_FAILED&&(s->flags&DNG_REPORT_ATTACH_FAILURE)){
+ if((s->phase==M10V_DNG_FAILED||s->phase==M10V_DNG_SHARED_PREVIEW)&&(s->flags&DNG_REPORT_ATTACH_FAILURE)){
   s->flags&=~DNG_REPORT_ATTACH_FAILURE;return s->result;
  }
  if(s->phase!=M10V_DNG_STOCK)return 0;

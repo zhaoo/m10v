@@ -2,7 +2,7 @@
 #ifndef M10V_FILM_DIRECTORY_H
 #define M10V_FILM_DIRECTORY_H
 #include <stdint.h>
-#define M10V_DIRECTORY_COUNT 64u
+#define M10V_DIRECTORY_COUNT 74u
 #define M10V_DIRECTORY_GROUPS 6u
 #define M10V_DIRECTORY_GROUP_RESOURCE 1129u
 static const struct {uint16_t id;uint8_t group;char name[24];} m10v_directory[]={
@@ -36,10 +36,13 @@ static const struct {uint16_t id;uint8_t group;char name[24];} m10v_directory[]=
 {326,1,"Agfa Vista 200"},
 {329,1,"Revolog KOLOR"},
 {330,1,"Pegasus"},
+{343,1,"Dubblefilm Bubblegum"},
+{344,1,"Dubblefilm Apollo"},
 {294,2,"Fuji Velvia 50"},
 {309,2,"Fuji Provia 100F"},
 {310,2,"Kodak Ektachrome E100"},
 {311,2,"5294"},
+{335,2,"Kodachrome 64"},
 {75,3,"T-Max 100"},
 {299,3,"Tri-X 400"},
 {300,3,"Ilford Delta 100"},
@@ -51,6 +54,7 @@ static const struct {uint16_t id;uint8_t group;char name[24];} m10v_directory[]=
 {314,3,"ACROS II 100"},
 {315,3,"Double-X 5222"},
 {328,3,"SHD50"},
+{342,3,"Ilford HP5"},
 {289,4,"Kodak Charmera"},
 {72,4,"CCD"},
 {293,4,"Polaroid"},
@@ -61,6 +65,7 @@ static const struct {uint16_t id;uint8_t group;char name[24];} m10v_directory[]=
 {317,4,"Instax Color"},
 {321,4,"LomoChrome Purple"},
 {327,4,"Marlboro"},
+{340,4,"Y2K"},
 {291,5,"Leica Monochrome"},
 {297,5,"German Cool"},
 {65,5,"GR2"},
@@ -70,8 +75,13 @@ static const struct {uint16_t id;uint8_t group;char name[24];} m10v_directory[]=
 {332,5,"Leica Brass"},
 {333,5,"Leica Teal"},
 {334,5,"Leica Classic"},
+{336,5,"Fuji Nostalgic"},
+{337,5,"Fuji REALA ACE"},
+{338,5,"Japan Air"},
+{339,5,"Wong KarWai"},
+{341,5,"Fuji ETERNA"},
 };
 _Static_assert(sizeof(m10v_directory)/sizeof(m10v_directory[0])==M10V_DIRECTORY_COUNT,"film directory count differs");
-static const uint8_t m10v_directory_first[7]={0,7,30,34,45,55,64};
+static const uint8_t m10v_directory_first[7]={0,7,32,37,49,60,74};
 static inline const char *m10v_directory_name(uint32_t id){for(uint32_t i=0;i<M10V_DIRECTORY_COUNT;i++)if(m10v_directory[i].id==id)return m10v_directory[i].name;return 0;}
 #endif

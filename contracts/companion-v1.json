@@ -169,7 +169,7 @@
     "bytes": 184,
     "crcOffset": 180
   },
-  "maximumFilmId": 334,
+  "maximumFilmId": 344,
   "readOnlyParameters": [
     "grainSize",
     "leakGain",

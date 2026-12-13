@@ -14,7 +14,5 @@ uint32_t m10v_dng_filter_camera_generation(void);
 uint32_t m10v_dng_filter_camera_assist(void);
 int m10v_dng_filter_camera_set_assist(uint32_t);
 uint32_t m10v_dng_filter_camera_af_drive(void);
-uint32_t m10v_dng_filter_camera_charge(void);
-void m10v_dng_filter_camera_digits(volatile uint32_t *,uint32_t,uint32_t,uint32_t);
 #endif
 #endif

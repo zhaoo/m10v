@@ -62,6 +62,7 @@ static uint32_t custom_record(const uint8_t *p,uint32_t id){
  if(p[6655])return 0;
  if(!m10v_custom_isp_valid(p))return 0;
  if(!renderer_matches(p+8448,m10v_sd_renderer_hash)&&
+    !renderer_matches(p+8448,m10v_sd_r25_renderer)&&
     !renderer_matches(p+8448,m10v_sd_leica_rc1_renderer)&&
     !renderer_matches(p+8448,m10v_sd_pre_leica_renderer)&&
     !renderer_matches(p+8448,m10v_sd_pre_directory_count_renderer)&&

@@ -142,8 +142,9 @@ void m10v_film_card_label(uint32_t *pixels,const char *name,uint32_t focused){
 void m10v_film_card_dots(uint32_t *pixels,uint32_t current,uint32_t total){
  for(uint32_t i=0;i<M10V_CARD_DOTS_WIDTH*M10V_CARD_DOTS_HEIGHT;i++)pixels[i]=0;
  if(!total||total>M10V_CARD_MAX_PAGES||current>=total)return;
- uint32_t center=M10V_CARD_DOTS_WIDTH/2-(total-1)*8;
- for(uint32_t i=0;i<total;i++,center+=16){
+ uint32_t step=total>28?15u:16u;
+ uint32_t center=(M10V_CARD_DOTS_WIDTH-(total-1)*step)/2;
+ for(uint32_t i=0;i<total;i++,center+=step){
   uint32_t ink=rgba(i==current?0xffffef00u:0xff656c73u);
   for(int32_t y=-3;y<=3;y++)for(int32_t x=-3;x<=3;x++){
    if(x*x+y*y<=10)pixels[(y+3)*M10V_CARD_DOTS_WIDTH+center+x]=ink;

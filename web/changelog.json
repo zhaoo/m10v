@@ -2,6 +2,21 @@
   "schema": "m10v-changelog/v1",
   "releases": [
     {
+      "version": "2026.12.13.1",
+      "date": "2026-12-13",
+      "title": "GR III R30 新增十款滤镜和过期胶卷",
+      "changes": [
+        "新增 Kodachrome 64、Fuji Nostalgic、Fuji REALA ACE、Japan Air、Wong KarWai、Y2K、Fuji ETERNA、Ilford HP5、Dubblefilm Bubblegum 和 Dubblefilm Apollo。更新十款图标，ADJ 中显示 Bubblegum 和 Apollo 短名称。",
+        "在 M10V 效果菜单新增过期胶卷设置，可调整年限、色偏、褪色和灰雾。外层仅显示开关状态。",
+        "修复部分 RAW+JPEG 拍摄中滤镜仅在取景时生效的问题，保留裁切回放修复及弱光对焦优化，移除电量百分比。",
+        "正式完整包关闭机身及 SD 服务诊断日志，包含 R11 菜单和 GRemote 1.2.17。"
+      ],
+      "notice": "仅适用于 GR III 2.10。请备份并成套更新。关闭 DNG 滤镜时，若预览无法分离，DNG 内嵌预览也可能带有 JPEG 色彩，RAW 感光数据不变。",
+      "commit": null,
+      "evidence": "current",
+      "evidence_url": null
+    },
+    {
       "version": "2026.12.12.2",
       "date": "2026-12-12",
       "title": "GR III R28 裁切回放与完整包安装说明",
@@ -11,9 +26,9 @@
         "在使用指南中增加完整包入口和 GRemote 1.2.16 操作路径，说明弱光对焦优化与电量百分比的开关生效时间。"
       ],
       "notice": "仅适用于 GR III 2.10。此说明更新未更换 R28 固件、SD 服务或应用。已完整安装同一验收包的用户无需重复刷机。",
-      "commit": null,
-      "evidence": "current",
-      "evidence_url": null
+      "commit": "8f07a60b8065fb939a3a7b8cc8b05e557891bd2f",
+      "evidence": "deployment",
+      "evidence_url": "https://github.com/zhaoo/m10v/actions/runs/48983607228"
     },
     {
       "version": "2026.12.12.1",

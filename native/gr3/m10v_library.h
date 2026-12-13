@@ -53,6 +53,22 @@ static inline uint32_t m10v_halo_workspace_planes(uint32_t film,uint32_t profile
     return 6;
 }
 #define M10V_FILM_COUNT 78u
+/* Library journal word: bit 0 name stamp, bits 1..8 legacy migration. */
+/* Low two bits keep the R29 level. Tagged words add tint (2..4),
+ * fade (5..6), fog (7..8), and last year while disabled (9..10). */
+#define M10V_EXPIRY_MASK (4095u<<9)
+#define M10V_EXPIRY(state) ((state)->reserved>>9)
+#define M10V_AGE_DEFAULT (2048u|(2u<<5)|(1u<<7))
+static inline int m10v_age_valid(uint32_t v){
+    return v<=3u||(v>=2048u&&v<4096u&&((v>>2)&7u)<=4u&&
+        ((v&3u)?!(v&1536u):(v&1536u)!=0));
+}
+static inline uint32_t m10v_age_config(uint32_t v){
+    return v<=3u?M10V_AGE_DEFAULT|(v?v:1024u):v;
+}
+static inline uint32_t m10v_age_year(uint32_t v){
+    return (v&3u)?v&3u:(v>>9)&3u;
+}
 #define M10V_CUSTOM_MAX_ID 288u
 /* 79..288 are existing custom identities. Never reuse them. */
 #define M10V_CHAR_ID 289u
@@ -69,8 +85,10 @@ static inline uint32_t m10v_halo_workspace_planes(uint32_t film,uint32_t profile
 #define M10V_ANIME(id) ((id)>=306u && (id)<=308u)
 #define M10V_E6(id) ((id)>=309u && (id)<=311u)
 #define M10V_LEICA_FIRST 331u
-#define M10V_LEICA(id) ((id)>=M10V_LEICA_FIRST && (id)<=334u)
-#define M10V_LEICA_NAME(id) (1226u+(id)-M10V_LEICA_FIRST)
+/* The same packed GR III ISP bank holds Leica (331–334) and series (335–344). */
+#define M10V_SERIES(id) ((id)>=335u && (id)<=344u)
+#define M10V_LEICA(id) ((id)>=M10V_LEICA_FIRST && (id)<=344u)
+#define M10V_LEICA_NAME(id) (M10V_SERIES(id)?1261u+(id)-335u:1226u+(id)-M10V_LEICA_FIRST)
 #ifndef M10V_LEICA_NATIVE
 #define M10V_LEICA_NATIVE M10V_FOUR_LOOKS_NATIVE
 #endif

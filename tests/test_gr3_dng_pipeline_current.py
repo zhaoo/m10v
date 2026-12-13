@@ -3,7 +3,7 @@
 OS allocation, hardware codec wait and encoded bytes are explicit leaves;
 no fabricated film snapshot or native completion mask. No hardware quality claim.
 """
-import struct,unittest
+import struct,unittest,zlib
 from unicorn import UC_HOOK_CODE
 from unicorn import arm_const as A
 from tests import test_gr3_five_controls_arm as five
@@ -18,9 +18,9 @@ class DngPipelineCurrentTests(unittest.TestCase):
  adjusted_fixture=five.FiveControlsPipelineTests.adjusted_fixture
  make=five.FiveControlsPipelineTests.make
  def word(self,e,p):return struct.unpack('<I',e.u.mem_read(p,4))[0]
- def ready(self,jpeg=1,stage=1,raw=1,policy=0,input_views=None):
+ def ready(self,jpeg=1,stage=1,raw=1,policy=0,input_views=None,film=66):
   self.assertTrue(self.manifest.get('dng_filter',{}).get('capture'))
-  e,r,o,f,si,q,data,owner=self.adjusted_fixture([0,2,6,8,1],stage,66,white_balance=(0,28))
+  e,r,o,f,si,q,data,owner=self.adjusted_fixture([0,2,6,8,1],stage,film,white_balance=(0,28))
   e.w32(q,0x53d0fe60);e.u.mem_write(q+12,bytes((jpeg,raw)))
   e.u.mem_write(si+0x76c,bytes((3,12,16)));e.u.mem_write(si+0x794,b'\4')
   e.u.mem_write(si+0x71248+0x76c,bytes((5,28,0)));e.u.mem_write(si+0x71248+0x794,b'\0')
@@ -79,6 +79,49 @@ class DngPipelineCurrentTests(unittest.TestCase):
     self.assertEqual(self.word(e,r+0x984),0x73000000)
     self.assertEqual(self.word(e,r+0x988),0x74000000)
     self.assertEqual(e.assertions,[])
+ def test_expiry_reaches_jpeg_after_raw_bank_failure_and_normal_two_pass(self):
+  # Reproduce the old R29 -7 branch with an unavailable preview bank,
+  # compare against successful split, DNG-on and JPEG-only routes.
+  for route in ('missing','split','enabled','jpeg'):
+   outputs=[]
+   for word in (0,3):
+    with self.subTest(route=route,age=word):
+     e,r,o,f,si,q,data,owner=self.ready(film=344,raw=int(route!='jpeg'),policy=int(route=='enabled'))
+     state=bytearray(e.u.mem_read(data,184))
+     struct.pack_into('<I',state,176,word<<9)
+     struct.pack_into('<I',state,180,zlib.crc32(state[:180]))
+     e.u.mem_write(data,bytes(state));e.u.mem_write(owner+0x2144,bytes(state))
+     if route=='missing':e.w32(r+0x310,0)
+     self.producer(e,r,19,expect_plan_change=route=='missing')
+     if route=='split':
+      self.make(e,r,o,f)
+      self.assertEqual(self.call(e,'m10v_isp_frame_recipe_completed',r,si,25,data),0)
+      self.encoded(e,r)
+     self.make(e,r,o,f)
+     self.assertEqual(self.call(e,'m10v_isp_frame_recipe_completed',r,si,25,data),1)
+     outputs.append(bytes(e.u.mem_read(f+0x4888,2048)))
+     if route=='missing':self.encoded(e,r)
+     self.assertFalse(e.assertions)
+   self.assertEqual(len(outputs),2)
+   self.assertNotEqual(outputs[0],outputs[1],route)
+
+ def test_series_keeps_isp_in_single_pass_when_bank_unavailable(self):
+  for film in range(335,345):
+   with self.subTest(film=film):
+    e,r,o,f,si,q,data,owner=self.ready(film=film)
+    e.w32(r+0x310,0 if film%2 else 0x7ffffffc)
+    self.producer(e,r,19,expect_plan_change=True)
+    self.assertEqual(self.call(e,'m10v_dng_capture_stock',r),0)
+    self.make(e,r,o,f)
+    self.assertEqual(self.call(e,'m10v_isp_frame_recipe_completed',r,si,25,data),1)
+    self.encoded(e,r)
+    self.assertEqual(bytes(e.u.mem_read(q+12,2)),bytes([1,1]))
+    if self.manifest['debug_mode']:
+     self.assertIn((431,r,0,7,self.word(e,r+0x57f8+20)),self.debug)
+     self.assertIn((431,r,2,0xfffffff8 if film%2 else 0xfffffff7,0),self.debug)
+    else:self.assertFalse(any(row[0]==431 for row in self.debug))
+    self.assertFalse(e.assertions)
+
  def test_delivered_attach_failure_uses_original_single_pass_before_first_develop(self):
   e,r,o,f,si,q,data,owner=self.ready()
   # The reservation fixture exercises allocation. Remove its bank binding

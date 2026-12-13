@@ -1,8 +1,5 @@
 #include "m10v_debug.h"
 #include "m10v_guides.h"
-#if M10V_R28
-#include "m10v_dng_filter_camera.h"
-#endif
 #include "m10v_guides_camera.h"
 
 #ifndef M10V_GUIDES_OWNER_OFFSET
@@ -33,9 +30,6 @@ typedef struct {
     uint32_t live, canvas, active_mode, active_ratio;
     uint32_t painted_bitmap, dirty;
     uint32_t mode, restored;
-#if M10V_R28
-    uint32_t charge, pending_charge, repeats;
-#endif
 #if M10V_DEBUG_MODE && M10V_ADJ_EXIT_TRACE
     uint32_t trace_update;
 #endif
@@ -392,15 +386,6 @@ void m10v_guides_camera_update(uint32_t live)
     int new_canvas = state->canvas != canvas;
     int redraw = new_canvas ? mode != 0 :
                  mode != old_mode || (mode && ratio != state->active_ratio);
-#if M10V_R28
-    uint32_t charge=(m10v_dng_filter_camera_assist()&2u)&&!BYTE(live,0x2d2)&&BYTE(live,0x2d1)<=2?m10v_dng_filter_camera_charge():0;
-    if(charge!=state->pending_charge){state->pending_charge=charge;state->repeats=0;}
-    if(state->repeats<12)state->repeats++;
-    if(new_canvas||!charge||state->repeats==12){
-        redraw|=charge!=state->charge||(new_canvas&&charge);
-        state->charge=charge;
-    }
-#endif
     if (new_canvas) {
         state->dirty = 0;
         state->painted_bitmap = 0;
@@ -428,11 +413,7 @@ void m10v_guides_camera_prepare(uint32_t canvas)
     if (!state || state->canvas != canvas || !canvas)
         return;
     state->painted_bitmap = 0;
-    if (state->active_mode || state->dirty
-#if M10V_R28
-        || state->charge
-#endif
-    )
+    if (state->active_mode || state->dirty)
         BYTE(canvas, 0xa0) = 1;
 }
 
@@ -480,11 +461,7 @@ void m10v_guides_camera_paint(uint32_t canvas, uint32_t bitmap)
         return;
     state->painted_bitmap = 0;
     state->dirty = 0;
-    if ((!state->active_mode
-#if M10V_R28
-         && !state->charge
-#endif
-        ) || !BYTE(canvas, 0x9e) || WORD(canvas, 0x20) || WORD(canvas, 0x24) ||
+    if (!state->active_mode || !BYTE(canvas, 0x9e) || WORD(canvas, 0x20) || WORD(canvas, 0x24) ||
         WORD(canvas, 0xec) != bitmap || !address_range(bitmap, 0x20, 0x40000000u))
         return;
 
@@ -512,13 +489,6 @@ void m10v_guides_camera_paint(uint32_t canvas, uint32_t bitmap)
     photo_box(&surface.photo, width, height, state->active_ratio);
     m10v_guides_draw(&surface, state->active_mode, 0x80000000u);
     state->dirty = 1;
-#if M10V_R28
-    if(state->charge){
-        uint32_t scale=width==720?2:1;
-        m10v_dng_filter_camera_digits(surface.pixels+scale*(19*stride+318),stride,scale,state->charge);
-    }
-    if(!state->active_mode)return; /* don't suppress a native grid for a badge */
-#endif
     state->painted_bitmap = bitmap;
 }
 

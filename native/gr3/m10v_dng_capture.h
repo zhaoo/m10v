@@ -12,7 +12,7 @@
 #define M10V_DNG_CAPTURE_BYTES 0x600u
 #define M10V_DNG_CAPTURE_MAGIC 0x31474e44u
 enum {M10V_DNG_PREPARED=1,M10V_DNG_STOCK=2,M10V_DNG_FILTERED=3,
-      M10V_DNG_RAW_FINAL=4,M10V_DNG_FAILED=5,M10V_DNG_BYPASS=6};
+      M10V_DNG_RAW_FINAL=4,M10V_DNG_FAILED=5,M10V_DNG_BYPASS=6,M10V_DNG_SHARED_PREVIEW=7};
 typedef struct {
  uint32_t magic,owner,si,generation,phase,body,flags,workspace,reserve_bytes;
  uint32_t bank,stock_si,stock_rgb,filtered_si,adjustment[4];

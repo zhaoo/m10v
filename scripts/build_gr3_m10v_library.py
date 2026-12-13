@@ -137,7 +137,7 @@ def link_object(elf, base, externals=None, prefix='m10v_library_', additional_ex
             else: raise ValueError('unsupported ARM relocation: ' + str(kind))
             struct.pack_into('<I', image, out_at, word)
     required = {
-        'm10v_adjust_isp_': {'m10v_adjust_isp_parameters','m10v_adjust_isp_clear','m10v_adjust_isp_freeze','m10v_adjust_isp_live','m10v_adjust_isp_white_balance'},
+        'm10v_adjust_isp_': {'m10v_adjust_isp_parameters','m10v_adjust_isp_clear','m10v_adjust_isp_freeze','m10v_adjust_isp_live','m10v_adjust_isp_white_balance','m10v_adjust_isp_age'},
         'm10v_c41_': {'m10v_c41_native_data'},
         'm10v_leica_': {'m10v_leica_native_data'},
         'm10v_leica_adj_': {'m10v_leica_adj_icon_decode'},
@@ -298,8 +298,8 @@ def build(out_dir, base=0x540b6000, initial_state_hex=None, debug_mode=False, de
     controls_only=debug_mode and adj_exit_trace and roll_device
     r28=os.environ.get('M10V_R28')=='1'
     if r28:
-        if not (camera_model=='gr3' and dng_capture and controls_only and not live_native and ab_enabled and torn_overlay):
-            raise ValueError('R28 requires the complete GR III 2.10 controls diagnostic target')
+        if not (camera_model=='gr3' and dng_capture and (controls_only or (roll_device and not debug_mode and not adj_exit_trace and not profile_mode)) and not live_native and ab_enabled and torn_overlay):
+            raise ValueError('R28 requires the complete GR III 2.10 controls target')
         compile_flags+=['-DM10V_R28=1']
     # The DNG roll image needs the same compact layout with or without tracing.
     compact_roll=controls_only or (dng_capture and not debug_mode)
@@ -330,9 +330,9 @@ def build(out_dir, base=0x540b6000, initial_state_hex=None, debug_mode=False, de
                 empty=True
                 if any(initial[12+i*8:20+i*8]) or any(initial[96+i*8:104+i*8]):raise ValueError('disabled film must be empty')
                 continue
-            if empty or film in seen or not (1<=film<=78 or 289<=film<=305 or 309<=film<=334) or grain>3 or soft>3 or gain>8 or spread>8 or threshold>8 or profile>(6 if universal_halation else 3):raise ValueError('invalid enabled film')
+            if empty or film in seen or not (1<=film<=78 or 289<=film<=305 or 309<=film<=344) or grain>3 or soft>3 or gain>8 or spread>8 or threshold>8 or profile>(6 if universal_halation else 3):raise ValueError('invalid enabled film')
             if 318<=film<=321 and camera_model!='gr3':raise ValueError('Four looks require the verified GR III native pipeline')
-            if 331<=film<=334 and not leica_native:raise ValueError('Leica looks require the verified GR III ISP pipeline')
+            if 331<=film<=344 and not leica_native:raise ValueError('Leica looks require the verified GR III ISP pipeline')
             if (film==294 or 309<=film<=330) and not native_owned:raise ValueError('New looks require ISP still ownership')
             if film in (329,330) and not pure_isp_effects:raise ValueError('KOLOR/Pegasus require pure ISP rainbow rendering')
             seen.add(film)
@@ -374,6 +374,8 @@ def build(out_dir, base=0x540b6000, initial_state_hex=None, debug_mode=False, de
     verify_four_looks(ROOT)
     from scripts.fit_gr3_leica_native import verify as verify_leica
     verify_leica(ROOT)
+    from scripts.fit_gr3_series import verify as verify_series
+    verify_series(ROOT)
     from scripts.build_gr3_marlboro_reference import verify as verify_marlboro
     verify_marlboro(ROOT)
     if base & 4095: raise ValueError('runtime base must be page aligned')
@@ -485,7 +487,7 @@ def build(out_dir, base=0x540b6000, initial_state_hex=None, debug_mode=False, de
         if photo_recipe:camera_externals['m10v_sha256']=camera_base
         if pure_isp_effects:camera_externals['m10v_isp_effects_camera_read_legacy']=camera_base
         camera_exports=tuple('m10v_camera_library_'+n for n in ('custom_hash','save_box','reload_box','adj_tone','adj_tone_set','detail_stage','detail_claim','box_path','box_id')) if photo_recipe else ()
-        if pure_isp_effects:camera_exports+=('m10v_camera_library_grain',)
+        if pure_isp_effects:camera_exports+=('m10v_camera_library_grain','m10v_camera_library_expiry')
         if r28:camera_exports+=('m10v_camera_library_remote_adjust','m10v_camera_library_remote_read')
         if photo_recipe:camera_exports+=('m10v_camera_library_adjustments','m10v_camera_library_adjust')
         if roll_device:camera_exports+=('m10v_camera_library_roll_prepare','m10v_camera_library_roll_preview')
@@ -596,7 +598,7 @@ def build(out_dir, base=0x540b6000, initial_state_hex=None, debug_mode=False, de
                     str(ROOT/f'native/gr3/m10v_dng_filter_{name}.c'),'-o',str(dng_obj)],check=True,capture_output=True)
                 dng_base=(base+len(image)+15)&~15
                 dng_code,dng_symbols=link_object(dng_obj.read_bytes(),dng_base,symbols,prefix,
-                    additional_exports=tuple(prefix+s for s in ('generation','assist_generation','assist','set_assist','af_drive','charge','digits')) if r28 and name=='camera' else ())
+                    additional_exports=tuple(prefix+s for s in ('generation','assist_generation','assist','set_assist','af_drive')) if r28 and name=='camera' else ())
                 image+=bytes(dng_base-base-len(image))+dng_code;symbols.update(dng_symbols)
         dng_capture_report=None
         if dng_capture:
@@ -1080,6 +1082,12 @@ def build(out_dir, base=0x540b6000, initial_state_hex=None, debug_mode=False, de
             if photo_recipe:
                 if texts[1236-786]:raise ValueError('WB caption overlaps resource')
                 texts[1236-786]='白平衡偏移'
+        if leica_native:
+            texts+=['']*(1261-786-len(texts))
+            if 786+len(texts)!=1261:raise ValueError('Series name overlap')
+            # Short body captions only. The directory, SD records and app keep full names.
+            short={343:'Bubblegum',344:'Apollo'}
+            texts += [short.get(s['id'],s['name']) for s in json.loads((ROOT/'web/gr3/series-luts.json').read_text())['stocks']]
         last_resource=786+len(texts)-1
         if sd_library:
             from scripts.generate_m10v_card_captions import resource as caption_resource
@@ -1237,8 +1245,8 @@ def build(out_dir, base=0x540b6000, initial_state_hex=None, debug_mode=False, de
         half_frame=bool(camera_model=='gr3' and base>=0x540bc000)
         half_pixels=(ROOT/'native/gr3/m10v_half_frame_icon.rgba').read_bytes() if half_frame else b''
         if half_frame and len(half_pixels)!=9600:raise ValueError('half-frame icon extent differs')
-        icon_count = 891+4*int(leica_native)
-        descriptor_count=old_descriptor_count+23+4*int(leica_native)+int(hdf_adj_report is not None)+int(half_frame)
+        icon_count = 891+14*int(leica_native)
+        descriptor_count=old_descriptor_count+23+14*int(leica_native)+int(hdf_adj_report is not None)+int(half_frame)
         icon_descriptors = icon_table + icon_count*4
         icon_data = icon_descriptors + descriptor_count*8
         relocations.data(icon_table,stock_directory)
@@ -1261,7 +1269,7 @@ def build(out_dir, base=0x540b6000, initial_state_hex=None, debug_mode=False, de
         image += struct.pack('<I',icon_descriptors+(old_descriptor_count+19+int(hdf_adj_report is not None)+int(half_frame))*8)
         image += b''.join(struct.pack('<I',icon_descriptors+(old_descriptor_count+20+int(hdf_adj_report is not None)+int(half_frame)+i)*8) for i in range(3))
         if leica_native:
-            image += b''.join(struct.pack('<I',icon_descriptors+(descriptor_count-4+i)*8) for i in range(4))
+            image += b''.join(struct.pack('<I',icon_descriptors+(descriptor_count-14+i)*8) for i in range(14))
         image += b''.join(struct.pack('<HHI',40,40,(icon_data+(len(icon_pixels) if i<retired_icon_count else (i-retired_icon_count)*6400))//4) for i in range(78))
         if sd_library:
             image += bytes(5*8) # Reserved ROM padding; dynamic metadata is in owned RAM.
@@ -1332,7 +1340,7 @@ def build(out_dir, base=0x540b6000, initial_state_hex=None, debug_mode=False, de
         if len(three_film_pixels)!=3*6400:raise ValueError('three-film artwork extent differs')
         three_film_data=four_data+len(four_pixels)+len(marlboro_pixels)
         image += b''.join(struct.pack('<HHI',40,40,(three_film_data+i*6400)//4) for i in range(3))
-        if leica_native:image+=struct.pack('<HHI',40,40,0)*4
+        if leica_native:image+=struct.pack('<HHI',40,40,0)*14
         image += icon_pixels
         if sd_library:
             from scripts.generate_m10v_film_cards import custom_icon
@@ -1344,7 +1352,8 @@ def build(out_dir, base=0x540b6000, initial_state_hex=None, debug_mode=False, de
         leica_icon_data=None
         if leica_native:
             packed_icons=(ROOT/'native/gr3/m10v_leica_adj.bin').read_bytes()
-            if len(packed_icons)!=4*416:raise ValueError('Leica icon data extent differs')
+            packed_icons+=(ROOT/'native/gr3/m10v_series_adj.bin').read_bytes()
+            if len(packed_icons)!=14*416:raise ValueError('Leica icon data extent differs')
             leica_icon_data=base+len(image)
             image+=packed_icons
             leica_icon_obj=folder/'leica-adj-icon.o'
@@ -1661,7 +1670,7 @@ def build(out_dir, base=0x540b6000, initial_state_hex=None, debug_mode=False, de
             'code_end_exclusive':code_end,'cpu_pixel_processing':False,'cpu_rng':False,
             'camera_tested':False,'performance_measured':False}
     manifest = {'camera_model':camera_model,'schema': 'm10v-gr3-native-film-runtime/v2', 'base': base, 'symbols': symbols,
-                'code_bytes': len(image), 'code_sha256': sha(image), 'film_count': 114 if leica_native else 110, 'leica_native': leica_native, 'slots': 10,
+                'code_bytes': len(image), 'code_sha256': sha(image), 'film_count': 124 if leica_native else 110, 'leica_native': leica_native, 'slots': 10,
                 'sources': {p: sha((ROOT / p).read_bytes()) for p in
                             ('native/gr3/extra-films-reference.json','native/gr3/m10v_extra_films_native_profiles.h','native/gr3/m10v_extra_films.rgba','web/gr3/extra-films-luts.json','scripts/build_gr3_extra_films_reference.py','scripts/fit_gr3_extra_films_native.py','scripts/verify_gr3_extra_films_reference.py','native/gr3/m10v_c41_native_data.c','scripts/fit_gr3_c41_solver.py','node/gr3-sd-pre-five-c41-contract.json','node/gr3-sd-pre-per-film-effects-contract.json','node/gr3-sd-per-film-rc1-contract.json','node/gr3-sd-pre-adj-defaults-contract.json','native/gr3/c41-reference.json','native/gr3/m10v_c41_native_profiles.h','native/gr3/m10v_c41.rgba','web/gr3/c41-luts.json','scripts/build_gr3_c41_reference.py','scripts/fit_gr3_c41_native.py','scripts/verify_gr3_c41_reference.py','node/gr3-sd-pre-instax-contract.json','node/gr3-sd-pre-retired-anime-contract.json','node/gr3-sd-pre-c41-contract.json','native/gr3/m10v_anime.h','native/gr3/anime-e6-reference.json','native/gr3/m10v_anime_e6_native_profiles.h','native/gr3/m10v_anime_e6.rgba','native/gr3/m10v_anime_ui.rgba','native/gr3/anime-ui.json','native/gr3/anime-ui-raster.json','third_party/anime-ui-font/OFL.txt','web/gr3/anime-e6-luts.json','scripts/build_gr3_anime_e6_reference.py','scripts/fit_gr3_anime_e6_native.py','scripts/verify_gr3_anime_e6_reference.py','scripts/generate_m10v_anime_ui.py','node/gr3-sd-pre-anime-e6-contract.json','node/gr3-sd-pre-d76-mono-contract.json','native/gr3/film_d76_0.c','native/gr3/film_d76_1.c','native/gr3/film_d76_0_data.h','native/gr3/film_d76_1_data.h','native/gr3/m10v_d76.rgba','native/gr3/d76-reference.json','web/gr3/d76-luts.json','scripts/build_gr3_d76_reference.py','scripts/fit_gr3_d76_native.py','scripts/verify_gr3_d76_reference.py','native/gr3/m10v_d76_native_profiles.h','node/gr3-sd-pre-universal-halation-contract.json','node/gr3-sd-pre-d76-contract.json','native/gr3/m10v_spectral_native_profiles.h','native/gr3/m10v_film_directory.h','web/gr3/film-directory.json','node/gr3-film-directory.mjs','scripts/generate_m10v_directory.py','native/gr3/film_spectral_data.h','native/gr3/spectral-reference.json','web/gr3/spectral-luts.json','scripts/build_gr3_spectral_reference.py','scripts/fit_gr3_spectral_native.py','scripts/verify_gr3_spectral_reference.py','native/gr3/m10v_5213.rgba','docs/research/aerocolor-2460/official-medium-curves.json','node/gr3-sd-pre-aerocolor-contract.json','node/gr3-sd-pre-directory-contract.json','native/gr3/film_style_filters_0.c','native/gr3/film_style_filters_1.c','native/gr3/film_style_filters_0_data.h','native/gr3/film_style_filters_1_data.h','native/gr3/m10v_style_filters.rgba','native/gr3/style-filters-reference.json','web/gr3/style-filters-luts.json','scripts/build_gr3_style_filters_reference.py','scripts/fit_gr3_style_filters_native.py','scripts/verify_gr3_style_filters_reference.py','native/gr3/film_newstocks.c','native/gr3/film_newstocks_data.h','native/gr3/newstocks-reference.json','web/gr3/newstocks-luts.json','scripts/build_gr3_newstocks_reference.py','scripts/fit_gr3_newstocks_native.py','scripts/verify_gr3_newstocks_reference.py','native/gr3/film_curated.c','native/gr3/film_curated_data.h','native/gr3/curated-reference.json','web/gr3/curated-luts.json','scripts/verify_gr3_curated_reference.py','scripts/build_gr3_curated_reference.py','scripts/fit_gr3_curated_native.py','scripts/build_gr3_harman_reference.py','scripts/verify_gr3_harman_reference.py','native/gr3/film_harman.c','native/gr3/film_harman.h','native/gr3/film_harman_data.h','native/gr3/harman-reference.json','web/gr3/harman-luts.json','scripts/verify_gr3_5207_reference.py','scripts/build_gr3_5207_reference.py','web/gr3/5207-lut.json','native/gr3/film_5207.c','native/gr3/film_5207.h','native/gr3/m10v_color_cache.h','native/gr3/film_5207_data.h','native/gr3/5207-reference.json','native/gr3/m10v_pixel_world.h','native/gr3/m10v_pixel_world.rgba','native/gr3/m10v_charmera.h','native/gr3/m10v_charmera.rgba','native/gr3/m10v_charmera_ui.rgba','scripts/generate_m10v_charmera_ui.py','native/gr3/m10v_library.c', 'native/gr3/m10v_library.h',
                              'native/gr3/m10v_universal_halation.h','native/gr3/halation_core.c', 'native/gr3/halation_core.h', 'native/gr3/halation_energy.h','native/gr3/m10v_detail.c','scripts/build_gr3_native_detail.py','scripts/build_gr3_menu_patches.py','scripts/build_gr3_isp_base.py',
@@ -1705,7 +1714,7 @@ def build(out_dir, base=0x540b6000, initial_state_hex=None, debug_mode=False, de
         'node/gr3-sd-pre-three-films-contract.json','node/gr3-sd-pre-directory-count-contract.json',
         'native/gr3/leica-reference.json','native/gr3/m10v_leica_native_data.c','native/gr3/m10v_leica_native_profiles.h','native/gr3/m10v_leica.rgba',
         'web/gr3/leica-luts.json','scripts/fit_gr3_leica_native.py','node/gr3-sd-pre-leica-contract.json',
-        'native/gr3/m10v_leica_adj_icon.c','native/gr3/m10v_leica_adj.bin','node/gr3-sd-leica-rc1-contract.json']})
+        'native/gr3/m10v_leica_adj_icon.c','native/gr3/m10v_leica_adj.bin','node/gr3-sd-leica-rc1-contract.json','native/gr3/series-reference.json','native/gr3/m10v_series_profiles.h','web/gr3/series-luts.json','scripts/fit_gr3_series.py','native/gr3/m10v_series.rgba','native/gr3/m10v_series_adj.bin','node/gr3-sd-r25-contract.json']})
     if sd_library:manifest['sources']['native/gr3/m10v_sd_previous_hash.c']=sha((ROOT/'native/gr3/m10v_sd_previous_hash.c').read_bytes())
     if sd_library:
         manifest['custom_isp']={'schema':'m10v-custom-isp/v1','record_offset':6688,'payload_bytes':1572,
@@ -1761,7 +1770,7 @@ def build(out_dir, base=0x540b6000, initial_state_hex=None, debug_mode=False, de
     if texture_neon:manifest['experimental_capture']['texture_neon']=True
     extra_sources=['native/gr3/m10v_aspect_config.h','native/gr3/m10v_half_frame_icon.rgba','native/gr3/half-frame-icon.json','scripts/generate_gr3_half_frame_icon.py','native/gr3/m10v_aspect_icons.rgba','native/gr3/aspect-icons.json','scripts/generate_gr3_aspect_icons.py','native/gr3/m10v_film_color_candidates.h','native/gr3/isp-film-targets.json','scripts/build_gr3_isp_film_targets.py','native/gr3/m10v_spatial_accel.c','native/gr3/m10v_spatial_accel.h','native/gr3/m10v_save_trace.c','native/gr3/m10v_save_trace.h','native/gr3/m10v_capture_raw_lifetime.c','native/gr3/m10v_capture_raw_lifetime.h','scripts/build_gr3_save_trace.py','scripts/build_gr3_capture_lifecycle.py','native/gr3/m10v_capture_lifecycle.c','native/gr3/m10v_file_trace.c','scripts/build_gr3_file_trace.py']
     manifest['sources'].update({p:sha((ROOT/p).read_bytes()) for p in extra_sources})
-    manifest['sources'].update({p:sha((ROOT/p).read_bytes()) for p in ['native/gr3/m10v_film_adjustments.h','native/gr3/m10v_film_adjustments_camera.inc','native/gr3/m10v_film_adjustments_isp.inc','native/gr3/m10v_film_adjustments_isp.c']})
+    manifest['sources'].update({p:sha((ROOT/p).read_bytes()) for p in ['native/gr3/m10v_film_adjustments.h','native/gr3/m10v_film_adjustments_camera.inc','native/gr3/m10v_film_adjustments_isp.inc','native/gr3/m10v_age_isp.inc','native/gr3/m10v_film_adjustments_isp.c']})
     if photo_recipe:
         manifest['film_adjustments']={'fields':['高低调','对比度','饱和度','锐度','清晰度'],'range':[-4,4],'native_neutral':4,'journal':'M10VT{box}{A,B}.BIN','record_bytes':236,'state_bytes':184,'si_extent':0x74340,'preview_profile_offset':4,'camera_tested':False}
     if wb_report:

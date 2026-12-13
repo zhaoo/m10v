@@ -421,7 +421,7 @@ const v=await exportSdFilms({ids:[],customFilms:[{name:'Warm',filename:'warm.cub
                     self.assertEqual(self.capture(e,recipe,si,request),0)
 
     def test_native_image_looks_real_producer_freezes_queued_identity_and_zero_pixel_encoder(self):
-        for film in (*range(318,322), *range(331,335)):
+        for film in (*range(318,322), *range(331,345)):
             for stage in (0,1):
                 with self.subTest(film=film,stage=stage):
                     e,recipe,obj,frame,si,request,data=self.fixture(film,slot=9,stage=stage)
@@ -442,7 +442,7 @@ const v=await exportSdFilms({ids:[],customFilms:[{name:'Warm',filename:'warm.cub
                     self.assertEqual(self.capture(e,recipe,si,request),0)
 
     def test_native_image_looks_missing_native_completion_rejects_before_pixel_work(self):
-        for film in (*range(318,322), *range(331,335)):
+        for film in (*range(318,322), *range(331,345)):
             with self.subTest(film=film):
                 e,recipe,obj,frame,si,request,data=self.fixture(film)
                 e.u.mem_write(recipe+0x4a08,bytes(1796))
@@ -452,8 +452,67 @@ const v=await exportSdFilms({ids:[],customFilms:[{name:'Warm',filename:'warm.cub
                 self.assertEqual(self.call(e,'m10v_isp_frame_recipe_completed',recipe,si,25,data),0)
                 self.assertEqual(self.capture(e,recipe,si,request),0xfffffffb)
 
+    def test_expiry_independent_isp_controls_and_bypass(self):
+        # Each case is published to the owner, captured by the real producer
+        # and consumed with all 24MP image planes unmapped.
+        def params(word):
+            e,r,o,f,si,q,data=self.fixture(344)
+            state=bytearray(e.u.mem_read(data,184))
+            struct.pack_into('<I',state,176,word<<9)
+            struct.pack_into('<I',state,180,zlib.crc32(state[:180]))
+            e.u.mem_write(data,bytes(state))
+            self.publish_owner(e,data)
+            live=e.cursor
+            e.make(25,stage=1,live=True,actual_live=True)
+            e.call(int.from_bytes(e.u.mem_read(0x53dbd954,4),'little'),live,live+0x1400)
+            e.u.mem_write(r+0x4a08,bytes(1796))
+            self.enqueue(e,r,19)
+            self.make(e,r,o,f)
+            def banks(addr):
+                return tuple(bytes(e.u.mem_read(addr+off,n)) for off,n in ((0x140,18),(0x4888,2048)))
+            output=banks(f)
+            self.assertEqual(output,banks(live+0x1400))
+            self.assertEqual(self.call(e,'m10v_isp_frame_recipe_completed',r,si,25,data),1)
+            self.assertEqual(self.capture(e,r,si,q),0)
+            return output
+        base=2048|2
+        self.assertEqual(params(0),params(2048|1024|12|96|384))
+        self.assertEqual(params(2),params(base|64|128))
+        for shift,count,idx in ((2,5,1),(5,4,0),(7,4,1)):
+            result=[params(base|(step<<shift)) for step in range(count)]
+            self.assertEqual(len({v[idx] for v in result}),count)
+            self.assertEqual(len({v[1-idx] for v in result}),1)
+
+    def test_series_expiry_is_frozen_at_task_submission_and_costs_no_pixels(self):
+        for film in (66,335,342,344):
+            outputs = set()
+            for level in range(4):
+                with self.subTest(film=film,level=level):
+                    e,recipe,obj,frame,si,request,data=self.fixture(film)
+                    state=bytearray(e.u.mem_read(data,184))
+                    struct.pack_into('<I',state,176,level<<9)
+                    struct.pack_into('<I',state,180,zlib.crc32(state[:180]))
+                    e.u.mem_write(data,bytes(state))
+                    owner=self.publish_owner(e,data)
+                    live=e.cursor
+                    e.make(25,stage=1,live=True,actual_live=True)
+                    e.call(int.from_bytes(e.u.mem_read(0x53dbd954,4),'little'),live,live+0x1400)
+                    e.u.mem_write(recipe+0x4a08,bytes(1796))
+                    self.enqueue(e,recipe,19)
+                    struct.pack_into('<I',state,8,8)
+                    struct.pack_into('<I',state,176,((level+1)%4)<<9)
+                    struct.pack_into('<I',state,180,zlib.crc32(state[:180]))
+                    e.u.mem_write(owner+0x2144,bytes(state));e.w32(owner+0x2140,4)
+                    self.make(e,recipe,obj,frame)
+                    curve=bytes(e.u.mem_read(frame+0x4888,2048))
+                    self.assertEqual(curve,e.u.mem_read(live+0x1400+0x4888,2048))
+                    outputs.add(curve)
+                    self.assertEqual(self.call(e,'m10v_isp_frame_recipe_completed',recipe,si,25,data),1)
+                    self.assertEqual(self.capture(e,recipe,si,request),0)
+            self.assertEqual(len(outputs),4)
+
     def test_leica_looks_share_isp_coefficients_between_live_and_still(self):
-        for film in range(331,335):
+        for film in range(331,345):
             with self.subTest(film=film):
                 e,recipe,obj,frame,si,request,data=self.fixture(film)
                 self.publish_owner(e,data)
@@ -471,9 +530,9 @@ const v=await exportSdFilms({ids:[],customFilms:[{name:'Warm',filename:'warm.cub
 
     def test_leica_adj_returns_each_film_artwork(self):
         icons=self.manifest['icons']
-        artwork=(ROOT/'native/gr3/m10v_leica_adj.bin').read_bytes()
+        artwork=(ROOT/'native/gr3/m10v_leica_adj.bin').read_bytes()+(ROOT/'native/gr3/m10v_series_adj.bin').read_bytes()
         seen=set()
-        for film in range(331,335):
+        for film in range(331,345):
             with self.subTest(film=film):
                 e,_,_,_,_,_,data=self.fixture(film)
                 self.publish_owner(e,data)
@@ -507,10 +566,13 @@ const v=await exportSdFilms({ids:[],customFilms:[{name:'Warm',filename:'warm.cub
                 self.assertEqual(freed,[0x536af2e4])
                 card=e.alloc(128*128*4)
                 self.assertEqual(self.call(e,'m10v_film_card_render',card,film,0,0),0)
-                self.assertEqual(bytes(e.u.mem_read(card+(28*128+104)*4,4)),bytes.fromhex('c92020ff'))
-                self.assertEqual(bytes(e.u.mem_read(card+(111*128+60)*4,4)),bytes.fromhex('f4f1eaff'))
+                if film<=334:
+                    self.assertEqual(bytes(e.u.mem_read(card+(28*128+104)*4,4)),bytes.fromhex('c92020ff'))
+                    self.assertEqual(bytes(e.u.mem_read(card+(111*128+60)*4,4)),bytes.fromhex('f4f1eaff'))
+                else:
+                    self.assertGreater(len(set(e.u.mem_read(card,128*128*4))),4)
                 seen.add(expected)
-        self.assertEqual(len(seen),4)
+        self.assertEqual(len(seen),14)
         for film,expected in ((33,703),(318,878),(328,888)):
             with self.subTest(film=film):
                 e,_,_,_,_,_,data=self.fixture(film)
@@ -525,7 +587,8 @@ const v=await exportSdFilms({ids:[],customFilms:[{name:'Warm',filename:'warm.cub
         reference=json.loads((ROOT/'native/gr3/leica-reference.json').read_text())
         e=StockISP(self.image)
         native=e.alloc(1600)
-        for profile in reference['native_profiles_full']:
+        series=json.loads((ROOT/'native/gr3/series-reference.json').read_text())
+        for profile in reference['native_profiles_full']+series['native_profiles_full']:
             film=profile['film_id']
             with self.subTest(film=film):
                 self.assertEqual(self.call(e,'m10v_isp_native_look_prepare',native,film,0,42),1)
@@ -537,7 +600,8 @@ const v=await exportSdFilms({ids:[],customFilms:[{name:'Warm',filename:'warm.cub
 import {readFileSync} from 'node:fs';
 const old=JSON.parse(readFileSync('./node/gr3-sd-pre-leica-contract.json'));
 const rc1=JSON.parse(readFileSync('./node/gr3-sd-leica-rc1-contract.json'));
-for(const [id,prior] of [[331],[332],[333],[334],[330,old],[33,rc1],[334,rc1]]){
+const r25=JSON.parse(readFileSync('./node/gr3-sd-r25-contract.json'));
+for(const [id,prior] of [...Array.from({length:10},(_,i)=>[335+i]),[33,r25],[334,r25],[331],[332],[333],[334],[330,old],[33,rc1],[334,rc1]]){
   const record=sdFilmRecord(id);
   if(prior){
     Buffer.from(prior.renderer,'hex').copy(record,8448);
@@ -548,7 +612,7 @@ for(const [id,prior] of [[331],[332],[333],[334],[330,old],[33,rc1],[334,rc1]]){
         pack=subprocess.check_output(['node','--input-type=module','-e',js],cwd=ROOT)
         e=StockISP(self.image)
         record=e.alloc(12288)
-        for index,film in enumerate((331,332,333,334,330,33,334)):
+        for index,film in enumerate((*range(335,345),33,334,331,332,333,334,330,33,334)):
             with self.subTest(film=film):
                 e.u.mem_write(record,pack[index*12288:(index+1)*12288])
                 self.assertEqual(self.call(e,'m10v_sd_record',record,12288,film),film)

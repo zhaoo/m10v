@@ -53,7 +53,7 @@ const ispHooks = [
  [0x536dd3e0,0xe5d7177c,1,0xe51401e0,'curve'],
  [0x535131c0,0xe5d1377c,3,0xe1a0000e,'local_process'],
 ];
-const leicaSources=['native/gr3/leica-reference.json','native/gr3/m10v_leica_native_data.c','native/gr3/m10v_leica_native_profiles.h','native/gr3/m10v_leica.rgba','web/gr3/leica-luts.json','scripts/fit_gr3_leica_native.py','node/gr3-sd-pre-leica-contract.json','native/gr3/m10v_leica_adj_icon.c','native/gr3/m10v_leica_adj.bin','node/gr3-sd-leica-rc1-contract.json'];
+const leicaSources=['native/gr3/leica-reference.json','native/gr3/m10v_leica_native_data.c','native/gr3/m10v_leica_native_profiles.h','native/gr3/m10v_leica.rgba','web/gr3/leica-luts.json','scripts/fit_gr3_leica_native.py','node/gr3-sd-pre-leica-contract.json','native/gr3/m10v_leica_adj_icon.c','native/gr3/m10v_leica_adj.bin','node/gr3-sd-leica-rc1-contract.json','native/gr3/series-reference.json','native/gr3/m10v_series_profiles.h','web/gr3/series-luts.json','scripts/fit_gr3_series.py','native/gr3/m10v_series.rgba','native/gr3/m10v_series_adj.bin','node/gr3-sd-r25-contract.json'];
 const sources = ['scripts/build_gr3_marlboro_reference.py','scripts/preview_gr3_marlboro.py','native/gr3/marlboro-reference.json','native/gr3/m10v_marlboro_native_profile.h','native/gr3/m10v_marlboro.rgba','web/gr3/marlboro-luts.json','node/gr3-sd-pre-marlboro-contract.json','native/gr3/four-looks-reference.json','native/gr3/m10v_four_looks_native_profiles.h','native/gr3/m10v_four_looks.rgba','web/gr3/four-looks-luts.json','scripts/build_gr3_four_looks_reference.py','scripts/fit_gr3_four_looks_native.py','scripts/verify_gr3_four_looks_reference.py','node/gr3-sd-pre-four-looks-contract.json','native/gr3/m10v_aspect_config.h','native/gr3/m10v_half_frame_icon.rgba','native/gr3/half-frame-icon.json','scripts/generate_gr3_half_frame_icon.py','native/gr3/extra-films-reference.json','native/gr3/m10v_extra_films_native_profiles.h','native/gr3/m10v_extra_films.rgba','web/gr3/extra-films-luts.json','scripts/build_gr3_extra_films_reference.py','scripts/fit_gr3_extra_films_native.py','scripts/verify_gr3_extra_films_reference.py','native/gr3/m10v_c41_native_data.c','scripts/fit_gr3_c41_solver.py','node/gr3-sd-pre-five-c41-contract.json','node/gr3-sd-pre-per-film-effects-contract.json','node/gr3-sd-per-film-rc1-contract.json','node/gr3-sd-pre-adj-defaults-contract.json','native/gr3/c41-reference.json','native/gr3/m10v_c41_native_profiles.h','native/gr3/m10v_c41.rgba','web/gr3/c41-luts.json','scripts/build_gr3_c41_reference.py','scripts/fit_gr3_c41_native.py','scripts/verify_gr3_c41_reference.py','node/gr3-sd-pre-instax-contract.json','node/gr3-sd-pre-retired-anime-contract.json','node/gr3-sd-pre-c41-contract.json','native/gr3/m10v_anime.h','native/gr3/anime-e6-reference.json','native/gr3/m10v_anime_e6_native_profiles.h','native/gr3/m10v_anime_e6.rgba','native/gr3/m10v_anime_ui.rgba','native/gr3/anime-ui.json','native/gr3/anime-ui-raster.json','third_party/anime-ui-font/OFL.txt','web/gr3/anime-e6-luts.json','scripts/build_gr3_anime_e6_reference.py','scripts/fit_gr3_anime_e6_native.py','scripts/verify_gr3_anime_e6_reference.py','scripts/generate_m10v_anime_ui.py','node/gr3-sd-pre-anime-e6-contract.json','node/gr3-sd-pre-d76-mono-contract.json','native/gr3/m10v_aspect_icons.rgba','native/gr3/aspect-icons.json','scripts/generate_gr3_aspect_icons.py','native/gr3/film_d76_0.c','native/gr3/film_d76_1.c','native/gr3/film_d76_0_data.h','native/gr3/film_d76_1_data.h','native/gr3/m10v_d76.rgba','native/gr3/d76-reference.json','web/gr3/d76-luts.json','scripts/build_gr3_d76_reference.py','scripts/fit_gr3_d76_native.py','scripts/verify_gr3_d76_reference.py','native/gr3/m10v_d76_native_profiles.h','node/gr3-sd-pre-universal-halation-contract.json','node/gr3-sd-pre-d76-contract.json','native/gr3/m10v_spectral_native_profiles.h','native/gr3/m10v_film_directory.h','web/gr3/film-directory.json','node/gr3-film-directory.mjs','scripts/generate_m10v_directory.py','native/gr3/film_spectral_data.h','native/gr3/spectral-reference.json','web/gr3/spectral-luts.json','scripts/build_gr3_spectral_reference.py','scripts/fit_gr3_spectral_native.py','scripts/verify_gr3_spectral_reference.py','native/gr3/m10v_5213.rgba','docs/research/aerocolor-2460/official-medium-curves.json','node/gr3-sd-pre-aerocolor-contract.json','node/gr3-sd-pre-directory-contract.json','native/gr3/m10v_tone.h','native/gr3/m10v_pixel_world.h','native/gr3/m10v_pixel_world.rgba','native/gr3/m10v_charmera.h','native/gr3/m10v_charmera.rgba','native/gr3/m10v_charmera_ui.rgba','scripts/generate_m10v_charmera_ui.py','native/gr3/film_style_filters_0.c','native/gr3/film_style_filters_1.c','native/gr3/film_style_filters_0_data.h','native/gr3/film_style_filters_1_data.h','native/gr3/m10v_style_filters.rgba','native/gr3/style-filters-reference.json','web/gr3/style-filters-luts.json','scripts/build_gr3_style_filters_reference.py','scripts/fit_gr3_style_filters_native.py','scripts/verify_gr3_style_filters_reference.py','native/gr3/film_newstocks.c','native/gr3/film_newstocks_data.h','native/gr3/newstocks-reference.json','web/gr3/newstocks-luts.json','scripts/build_gr3_newstocks_reference.py','scripts/fit_gr3_newstocks_native.py','scripts/verify_gr3_newstocks_reference.py','native/gr3/film_curated.c','native/gr3/film_curated_data.h','native/gr3/curated-reference.json','web/gr3/curated-luts.json','scripts/verify_gr3_curated_reference.py','scripts/build_gr3_curated_reference.py','scripts/fit_gr3_curated_native.py','scripts/build_gr3_harman_reference.py','scripts/verify_gr3_harman_reference.py','native/gr3/film_harman.c','native/gr3/film_harman.h','native/gr3/film_harman_data.h','native/gr3/harman-reference.json','web/gr3/harman-luts.json','scripts/verify_gr3_5207_reference.py','scripts/build_gr3_5207_reference.py','web/gr3/5207-lut.json','native/gr3/film_5207.c','native/gr3/film_5207.h','native/gr3/m10v_color_cache.h','native/gr3/film_5207_data.h','native/gr3/5207-reference.json','scripts/generate_m10v_icons.py','native/gr3/m10v_icons.rgba','native/gr3/m10v_stock_icon_directory.bin','native/gr3/m10v_legacy_data.h','web/gr3/film-catalog.json','scripts/generate_m10v_catalog.py','native/gr3/m10v_universal_halation.h','native/gr3/halation_core.c','native/gr3/halation_core.h','native/gr3/halation_energy.h','native/gr3/m10v_detail.c','scripts/build_gr3_native_detail.py','scripts/build_gr3_menu_patches.py','scripts/build_gr3_isp_base.py','native/gr3/m10v_library.c','native/gr3/m10v_library.h',
   'native/gr3/m10v_library_camera.c','native/gr3/m10v_library_menu.c',
   'native/gr3/m10v_library_capture.c','native/gr3/m10v_debug.c','native/gr3/m10v_debug.h','native/gr3/m10v_capture_profile.h','scripts/build_gr3_m10v_library.py'];
@@ -64,7 +64,7 @@ sources.push('native/gr3/m10v_file_trace.c','scripts/build_gr3_file_trace.py');
 const tornOverlaySources=['native/gr3/m10v_torn_overlay.c','native/gr3/m10v_torn_overlay.h','native/gr3/m10v_torn_bindings.c','scripts/build_gr3_torn_overlay.py'];
 const halfPairSources=[...halfPairIipSources,'native/gr3/m10v_half_pair.c','native/gr3/m10v_half_pair.h','native/gr3/m10v_half_pair_camera.c','native/gr3/m10v_half_pair_camera.h'];
 sources.push(...hdfSources);
-sources.push('native/gr3/m10v_film_adjustments.h','native/gr3/m10v_film_adjustments_camera.inc','native/gr3/m10v_film_adjustments_isp.inc','native/gr3/m10v_film_adjustments_isp.c');
+sources.push('native/gr3/m10v_film_adjustments.h','native/gr3/m10v_film_adjustments_camera.inc','native/gr3/m10v_film_adjustments_isp.inc','native/gr3/m10v_age_isp.inc','native/gr3/m10v_film_adjustments_isp.c');
 sources.push('node/gr3-sd-pre-oriented-stamp-contract.json');
 sources.push('native/gr3/m10v_film_identity.h','native/gr3/m10v_recorded_film.h','native/gr3/m10v_unknown_film.rgba','node/gr3-sd-pre-square-art-contract.json');
 sources.push('native/gr3/m10v_custom_isp.h','native/gr3/m10v_isp_frame_color.c','native/gr3/m10v_isp_frame_color.h','native/gr3/m10v_isp_recipe_color.c','native/gr3/m10v_isp_recipe_color.h','scripts/build_gr3_isp_recipe_color.py','scripts/build_gr3_isp_color_hook.py');
@@ -252,7 +252,7 @@ function checkRuntime(runtime, manifest) {
     manifest.code_bytes === runtime.length && manifest.code_sha256 === sha(runtime), 'native runtime hash mismatch');
   const leica=manifest.camera_model==='gr3'&&manifest.sd_library&&manifest.film_library_enabled!==false&&manifest.experimental_capture?.native_color===true&&manifest.experimental_capture?.native_grain===true&&!!manifest.capture_lifecycle?.snapshot;
   need(manifest.leica_native===leica,'native Leica ISP ownership differs');
-  need(manifest.film_count === (leica?114:110) && manifest.slots === 10 && Array.isArray(manifest.dependencies) &&
+  need(manifest.film_count === (leica?124:110) && manifest.slots === 10 && Array.isArray(manifest.dependencies) &&
     manifest.dependencies.length === 0 && !runtime.includes(Buffer.from('GRLIFE')), 'native runtime provenance differs');
   const expectedSources=[...new Set([...(manifest.appended_slots?['scripts/build_gr3_film_slot_extension.py','native/gr3/m10v_tone_menu.c']:[]),...sources,...leicaSources,...(manifest.raw_development?rawDevelopmentSources:[]),...(manifest.adj_extra?cameraExtensionSources:[]),...(manifest.sd_library?sdSources:[]),...(manifest.experimental_capture?.texture_neon?textureSources:[]),...(manifest.capture_lifecycle?.module_dispatch?saveChainSources:[]),...(manifest.experimental_capture?.native_color?nativeColorSources:[]),...(manifest.experimental_capture?.native_grain?nativeGrainSources:[]),...(manifest.capture_lifecycle?.view_deferred?viewDeferredSources:[]),...(manifest.border?.enabled?borderSources:[]),...(manifest.half_pair?.enabled?halfPairSources:[]),...(manifest.pure_isp_effects?.enabled?pureIspEffectSources:[]),...(manifest.pure_isp_effects?.imprint?filmImprintSources:[]),...(manifest.companion?companionNativeSources:[]),...(manifest.torn_overlay?.enabled?tornOverlaySources:[])])];
   if(manifest.companion?.extensions?.features?.r28)expectedSources.push('contracts/extensions-r28.json');
@@ -367,8 +367,8 @@ function checkRuntime(runtime, manifest) {
   }
   const focalIcons=manifest.zoom?.enabled===true&&manifest.sd_library;
   const halfFrame=manifest.camera_model==='gr3'&&manifest.base>=0x540bc000;
-  const aspectFirst=focalIcons?855:782,iconCount=891+4*Number(leica),baseDescriptorCount=136+(focalIcons?1:0)+Number(!!manifest.hdf_adj)+Number(halfFrame);
-  const descriptorCount=baseDescriptorCount+4*Number(leica);
+  const aspectFirst=focalIcons?855:782,iconCount=891+14*Number(leica),baseDescriptorCount=136+(focalIcons?1:0)+Number(!!manifest.hdf_adj)+Number(halfFrame);
+  const descriptorCount=baseDescriptorCount+14*Number(leica);
 
   const icons=manifest.icons, stock=readFileSync(new URL('../native/gr3/m10v_stock_icon_directory.bin',import.meta.url)), artwork=readFileSync(new URL('../native/gr3/m10v_icons.rgba',import.meta.url));
   need(icons?.first_id===671&&icons.last_id===748&&icons.width===40&&icons.height===40&&artwork.length===78*6400&&icons.sha256===sha(artwork),'native icon inventory differs');
@@ -514,11 +514,11 @@ function checkRuntime(runtime, manifest) {
     }
   }
   if(leica){
-    const art=readFileSync(new URL('../native/gr3/m10v_leica_adj.bin',import.meta.url));
+    const art=Buffer.concat(['leica','series'].map(k=>readFileSync(new URL('../native/gr3/m10v_'+k+'_adj.bin',import.meta.url))));
     const artOffset=icons.leica_data-BASE,decode=manifest.symbols.m10v_leica_adj_icon_decode;
-    need(art.length===4*416&&artOffset>=0&&artOffset+art.length<=runtime.length&&runtime.subarray(artOffset,artOffset+art.length).equals(art),'Leica ADJ artwork readback differs');
+    need(art.length===14*416&&artOffset>=0&&artOffset+art.length<=runtime.length&&runtime.subarray(artOffset,artOffset+art.length).equals(art),'Leica ADJ artwork readback differs');
     need(Number.isInteger(decode)&&decode>=icons.leica_data+art.length&&decode<manifest.symbols.m10v_icon_pixels,'Leica ADJ decoder outside icon module');
-    for(let i=0;i<4;i++){
+    for(let i=0;i<14;i++){
       const d=icons.descriptors+(baseDescriptorCount+i)*8,at=d-BASE;
       need(runtime.readUInt32LE(icons.table-BASE+(891+i)*4)===d&&runtime.readUInt16LE(at)===40&&runtime.readUInt16LE(at+2)===40&&runtime.readUInt32LE(at+4)===0,'Leica ADJ draw-owned descriptor differs');
     }
@@ -527,7 +527,8 @@ function checkRuntime(runtime, manifest) {
   const adjLabels=['ADJ','设置 6','设置 7','设置 8','设置 9','构图线','胶卷库','逐卷效果','画幅','HDF 模拟','左右调整 OK 保存'];
   const shutdownAlbum=manifest.flags.includes('-DM10V_SHUTDOWN_ALBUM=1');
   const legacyResourceCount=leica?444+6*Number(shutdownAlbum):420+(manifest.pure_isp_effects?.imprint?12:0)+(manifest.torn_overlay?.enabled?8:0);
-  const resourceCount=manifest.menu_hub?475:legacyResourceCount;
+  const resourceCount=leica?485:manifest.menu_hub?475:legacyResourceCount;
+  if(leica)need(JSON.stringify(manifest.resources.texts.slice(475))===JSON.stringify(["Kodachrome 64","Fuji Nostalgic","Fuji REALA ACE","Japan Air","Wong KarWai","Y2K","Fuji ETERNA","Ilford HP5","Bubblegum","Apollo"]),'Series captions differ');
   need(manifest.resources?.first_id === 786 && manifest.resources.last_id === 785+resourceCount &&
     manifest.resources.texts?.length === resourceCount && manifest.resources.descriptors?.length === resourceCount, 'native resources incomplete');
   if(manifest.torn_overlay?.enabled)
@@ -545,7 +546,7 @@ function checkRuntime(runtime, manifest) {
   if(manifest.pure_isp_effects?.imprint)need(JSON.stringify(manifest.resources.texts.slice(428,432))===JSON.stringify(['暗角',manifest.menu_hub?'开关':'暗角开关',manifest.menu_hub?'强度':'暗角强度','开']),'vignette captions differ');
   if(leica)need(JSON.stringify(manifest.resources.texts.slice(440,legacyResourceCount))===JSON.stringify(['Leica Chrome','Leica Brass','Leica Teal','Leica Classic',...(shutdownAlbum?['关机图','原厂画面','图片 1','图片 2','图片 3','使用中']:[])]),'Leica or shutdown captions differ');
   if(manifest.menu_hub)need(manifest.flags.includes('-DM10V_MENU_HUB=1')&&manifest.resources.texts.slice(legacyResourceCount,458).every((s,i)=>s===(manifest.per_film_white_balance&&i+legacyResourceCount===450?'白平衡偏移':''))&&
-    JSON.stringify(manifest.resources.texts.slice(458))===JSON.stringify(['m10v','无法读取 SD 卡菜单资源','点这里返回','返回','保存','逐卷设置','颗粒尺寸',...Array.from({length:9},(_,i)=>String(i)),'取消'])&&
+    JSON.stringify(manifest.resources.texts.slice(458,475))===JSON.stringify(['m10v','无法读取 SD 卡菜单资源','点这里返回','返回','保存','逐卷设置','颗粒尺寸',...Array.from({length:9},(_,i)=>String(i)),'取消'])&&
     manifest.resources.texts[991-786]==='滤镜快切',
     'menu hub captions differ');
   for (let i=0;i<resourceCount;i++) {
@@ -1154,7 +1155,8 @@ function patchList(manifest,runtime) {
   const dim=[];
   if(manifest.companion?.extensions?.features?.r28){
     const target=manifest.symbols.m10v_r28_dim_drive;
-    need(manifest.camera_model==='gr3'&&manifest.debug_mode&&manifest.dng_filter&&manifest.roll_capture&&
+    need(manifest.camera_model==='gr3'&&(manifest.debug_mode===true||
+      (manifest.debug_mode===false&&manifest.companion.debug_mode===false&&!manifest.roll_capture?.review_diagnostic))&&manifest.dng_filter&&manifest.roll_capture&&
       Number.isInteger(target)&&target>=manifest.base&&target+28<=manifest.pure_isp_effects.code_end_exclusive,'invalid R28 AF target');
     const at=target-manifest.base;
     const expected=[0xe92d5017,0xe10f4000,branch(target+8,manifest.symbols.m10v_dng_filter_camera_af_drive,true),

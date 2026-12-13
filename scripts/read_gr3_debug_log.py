@@ -47,7 +47,7 @@ FILM_SELECTION_TRACE={
  383:('film.fn.native-routing',('controller','route','parent_route','native_flag128')),
 }
 EVENTS.update({event:row[0] for event,row in FILM_SELECTION_TRACE.items()})
-EVENTS.update({432:'assist.status',434:'assist.remote.write'})
+EVENTS.update({432:'assist.status',433:'film.expiry.save',434:'assist.remote.write'})
 EVENTS.update({420:'film.wb.open',421:'film.wb.move',422:'film.wb.save',423:'film.wb.cancel',424:'film.wb.identity',426:'film.wb.entry-attempt',427:'film.wb.return',431: "dng.capture", 430:'dng.filter.save'})
 
 ASPECT_DIAGNOSTIC_FIELDS={
@@ -180,11 +180,14 @@ def page_records(data):
             recipe,index,a,b=record['arguments']
             value={'recipe':hex(recipe),'fact_index':index}
             if index==0:
-                value.update(phase=a,phase_name={1:'prepared',2:'stock',3:'filtered',4:'raw-final',5:'stock-fallback',6:'bypass'}.get(a,'unknown'),
+                value.update(phase=a,phase_name={1:'prepared',2:'stock',3:'filtered',4:'raw-final',5:'stock-fallback',6:'bypass',7:'shared-jpeg-preview'}.get(a,'unknown'),
                     body_wb_mode=(b>>1)&255,body_gm=((b>>9)&31)-14,body_ba=((b>>14)&31)-14,
                     body_tone=(b>>19)&255,body_clarity=((b>>27)&15)-4)
             elif index==1:value.update(generation=a,reserved_bytes=b)
-            elif index==2:value.update(result=a if a<0x80000000 else a-0x100000000,stock_si=hex(b))
+            elif index==2:
+                value.update(result=a if a<0x80000000 else a-0x100000000,stock_si=hex(b))
+                if value['result'] in (-8,-9):
+                    value['fallback']='bank-missing' if value['result']==-8 else 'bank-range-invalid'
             record['dng_capture']=value
         if record['event']==424:
             a=record['arguments'];record['white_balance_identity']={'slot':a[0],'film':a[1],'sequence':a[2],'crc':f'{a[3]:08x}'}
